@@ -1,12 +1,15 @@
 [project]
-name = "project"
+name = "colombia-atlas-ai"
 version = "0.1.0"
-description = "Add your description here"
+description = "AI-powered market intelligence for business opportunities in Colombia."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "altair>=6.3.0",
+    "duckdb>=1.5.6",
     "fastexcel>=0.22.0",
     "marimo[recommended]",
+    "polars>=1.44.2",
     "python-dotenv",
     "requests",
 ]
