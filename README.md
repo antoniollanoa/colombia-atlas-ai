@@ -1,81 +1,172 @@
-# MarketEntry AI
+# Colombia Atlas AI
+
+*Explore Markets. Discover Opportunities.*
+
+An AI-powered market intelligence platform that helps entrepreneurs identify, evaluate, and compare business opportunities in Colombia using official economic and business data.
+
+**Author:** Antonio José Llano Aguilar  
+**Course:** OIM6301 – Programming for Business Analytics  
+**Institution:** Babson College
 
 ## The Plan
 
-### Project Overview
+### Motivation and Target User
 
-As a Colombian international student with a background in economics and business analytics, I am interested in understanding how economic conditions influence business decisions in Latin America. I want to develop a tool that helps entrepreneurs and business owners identify attractive markets when considering international expansion.
+As a Colombian economist, I am interested in using data analytics and artificial intelligence to make economic information more accessible and support business decision-making.
 
-MarketEntry AI will be an interactive application developed in Marimo that combines economic data, database queries, data visualizations and artificial intelligence to support business decision-making.
+Colombia Atlas AI is designed for entrepreneurs and business owners interested in starting or expanding a business in Colombia.
 
-### Target User
+My initial tester will be a business owner based in Cali whose company sells, repairs, and maintains air conditioning equipment. He is interested in expanding into other Colombian markets.
 
-The product is designed for entrepreneurs and business owners who are interested in expanding their businesses into new markets but may not have the economic knowledge or resources to conduct a detailed market analysis.
+### Business Question
 
-I plan to ask a friend and neighbor back in Colombia who owns a company to test the application. As a business owner, he can provide feedback on whether the tool is easy to use, whether the economic information is relevant, and whether the results could help him evaluate potential markets for international expansion.
+Which municipalities in Colombia should entrepreneurs consider when starting or expanding a business, and what economic evidence supports their decisions?
 
 ### Product Functionality
 
-The user will be able to describe their business, select an industry, choose a year and define the geographic region they are interested in.
+The application will have four main components:
 
-The application will calculate a Market Attractiveness Index (MAI) based on five economic dimensions:
+- **Market Discovery:** Rank municipalities based on a customizable Market Attractiveness Index (MAI).
+- **Market Explorer:** Explore the economic and business characteristics of individual municipalities.
+- **Market Comparison:** Compare municipalities through economic indicators, tables, and charts.
+- **AI Business Advisor:** Generate personalized market analysis, potential opportunities, risks, and recommendations for further research.
 
-- Market size
-- Purchasing power
-- Economic growth
-- Economic stability
-- Digital readiness
+Users will select their business objective, economic activity (CIIU section, division, or group), municipalities, and indicator weights. They can also describe their business idea to receive personalized AI insights.
 
-Each economic dimension will have a different weight depending on the selected industry.
+### Data Sources
 
-The application will present country rankings, interactive visualizations and economic insights to help users compare potential markets and understand their opportunities and risks.
+The application will use seven official datasets from Colombia's National Administrative Department of Statistics (DANE).
 
-### Data Source
+| Dataset | Period |
+|---|---|
+| [National Urban Economic Census (CENU)](https://microdatos.dane.gov.co/index.php/catalog/917) | 2024 census |
+| [Municipal population projections](https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion) | 2018–2042 |
+| Municipal value added | 2011–2024 |
+| [CIIU economic classification](https://www.dane.gov.co/index.php/sistema-estadistico-nacional-sen/normas-y-estandares/nomenclaturas-y-clasificaciones/clasificaciones/clasificacion-industrial-internacional-uniforme-de-todas-las-actividades-economicas-ciiu) | 2022 |
+| [Municipal multidimensional poverty](https://www.dane.gov.co/index.php/estadisticas-por-tema/pobreza-y-condiciones-de-vida/pobreza-y-desigualdad/medida-de-pobreza-multidimensional-de-fuente-censal) | 2018 |
+| Departmental income, poverty, and inequality | 2021–2025 |
+| Departmental labor market indicators | 2007–2025 |
 
-The economic data will be collected from the World Bank's World Development Indicators database through its public API.
+Initial data exploration identified 1,024,548 unique economic unit records across 1,112 municipal geographic codes, 19 CIIU sections, 82 divisions, and 222 groups.
 
-The analysis will cover 20 continental countries in Latin America, excluding Caribbean island nations, and will include annual economic data from 2000 to 2024.
-
-The database will contain ten economic indicators, including GDP, population, GDP per capita, household consumption, economic growth, inflation, unemployment, internet usage and broadband subscriptions.
-
-Before developing the application, I will evaluate the availability and quality of the data. Missing values will not be replaced with invented information.
-
-Data source: https://data.worldbank.org/
-
-API: https://api.worldbank.org/v2/
+Python will clean, aggregate, and load these datasets into DuckDB. Exact download links and dates will be documented during development.
 
 ### Database Structure
 
-The database will be developed using DuckDB and will contain five main tables:
+| Table | Content |
+|---|---|
+| `departments` | Departmental information |
+| `municipalities` | Municipal information |
+| `industries` | CIIU classifications |
+| `business_statistics` | Economic units by municipality and industry |
+| `population` | Population and projections |
+| `value_added` | Municipal economic production |
+| `municipal_poverty` | Multidimensional poverty |
+| `department_indicators` | Income, poverty, inequality, and employment |
 
-- `countries`: Country names, country codes and geographic subregions.
-- `indicators`: Economic indicator names, codes, units and dimensions.
-- `economic_data`: Historical economic observations for each country, indicator and year.
-- `industries`: The five industry categories available in the application.
-- `industry_weights`: The importance of each economic dimension for each industry.
+The tables will connect through municipal, departmental, and CIIU codes.
 
-SQL joins will connect the economic data with the country and indicator tables using their respective codes. The industry tables will provide the weights needed to calculate the Market Attractiveness Index.
+SQL joins will combine business statistics with geographic, demographic, and economic information to calculate market indicators and compare municipalities.
 
-### Artificial Intelligence
+### Market Attractiveness Index (MAI)
 
-Artificial intelligence will have two main functions within the application.
+The MAI will rank municipalities using the following proposed indicators and default weights:
 
-First, it will interpret the user's business description and suggest the most relevant industry category.
+| Indicator | Weight |
+|---|---:|
+| Population | 25% |
+| Projected population growth (2024–2030) | 15% |
+| Value added per capita | 20% |
+| Industry density | 10% |
+| Location Quotient (LQ) | 15% |
+| Multidimensional poverty | 15% |
+| **Total** | **100%** |
 
-Second, it will analyze the results generated by the application and provide clear explanations of the economic opportunities, risks and differences between countries.
+The indicators will be normalized to a scale from 0 to 100 using Min-Max Normalization, subject to validation. The final score will be calculated as a weighted sum.
 
-The AI will use the actual results obtained from the database rather than generate its own economic figures.
+Users will be able to customize the weights according to their business objectives.
 
-### Expected Business Value
+The index will support preliminary market research rather than predict business profitability or success.
 
-The main purpose of MarketEntry AI is to make economic information more accessible and useful for business owners.
+### The AI Step
 
-The application is not intended to replace a complete market research study. Instead, it will serve as a starting point for identifying potential markets, comparing economic conditions and making more informed business decisions.
+Using OpenRouter, the AI model will receive the user's business description, selected industry, economic indicators, and MAI results.
 
-## How to use it
+It will generate a personalized report explaining market conditions, potential opportunities, risks, and recommended next steps.
 
-1. Open this folder in a terminal.
-2. Run `uv sync`.
-3. Run `uv run marimo run market-entry-ai.py`.
+The AI will help users interpret complex economic information. All numerical calculations will be performed independently using Python and SQL.
 
-The application is currently under development.
+### Development Plan
+
+1. Collect, clean, and validate the official datasets.
+2. Build the relational database using DuckDB.
+3. Develop SQL queries and calculate the MAI.
+4. Build the interactive Marimo interface and Altair visualizations.
+5. Integrate the AI-generated market analysis.
+6. Verify the results independently using Python.
+7. Conduct user testing and implement improvements.
+8. Deploy the application on Render.
+
+### Technology Stack
+
+Python, Polars, DuckDB, SQL, Marimo, Altair, OpenRouter, Render, GitHub, and uv.
+
+### Limitations
+
+The application uses historical data and population projections, not real-time market information. Departmental indicators will provide regional context rather than municipal estimates.
+
+Industry concentration does not necessarily indicate unmet demand, and the MAI does not guarantee business success.
+
+## How to Use It
+
+*Pending development and deployment.*
+
+**Application link:** Pending
+
+**Walkthrough video:** Pending
+
+Planned local commands:
+
+- `uv sync`
+- `uv run python db/build.py`
+- `uv run marimo run colombia_atlas_ai.py`
+
+## The Person Who Tried It
+
+*Pending user testing.*
+
+A business owner from Cali in the air conditioning industry will test the application to explore potential markets for expansion. His questions, feedback, and resulting improvements will be documented here.
+
+## How I Know These Numbers Are Right
+
+*Pending implementation.*
+
+I will independently calculate the number of economic units in a selected municipality and CIIU group using Python and compare the result with the SQL query.
+
+Both results should agree. A runnable verification cell will be included in the notebook.
+
+## Your SQL Join and Your AI Step
+
+*Pending implementation.*
+
+The SQL joins will combine business, geographic, and economic information. The AI step will interpret these results and generate personalized market insights.
+
+**SQL cell:** Pending
+
+**AI cell:** Pending
+
+## The Verification Question
+
+*Pending development.*
+
+I will document an example of AI-generated code or output that I independently reviewed, verified, or corrected, including a reference to the relevant commit or notebook cell.
+
+## Going Further
+
+After completing the core functionality, I plan to explore:
+
+- **Interactive AI Assistant:** Follow-up questions about market analysis.
+- **AI Industry Finder:** CIIU classification suggestions based on business descriptions.
+- **Interactive Map:** Geographic visualization of economic activities and MAI scores.
+
+The attempted improvements and their results will be documented here.
