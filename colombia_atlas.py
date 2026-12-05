@@ -1096,5 +1096,68 @@ def _(mai_indicators_df, national_industry_check_df, selected_ciiu_group):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 9. Independent Analytical Verification
+
+    This section independently calculates the total number of
+    economic units for the selected industry using SQL and
+    Python. Both calculations should produce the same result,
+    confirming that the database construction and aggregation
+    process preserved the original census records.
+    """)
+    return
+
+
+@app.cell
+def _(business_statistics, con, mo, selected_ciiu_group):
+    verification_sql_df = mo.sql(
+        f"""
+        SELECT
+            SUM(economic_units) AS total_economic_units
+        FROM business_statistics
+        WHERE ciiu_group = '{selected_ciiu_group}';
+        """,
+        engine=con
+    )
+    return (verification_sql_df,)
+
+
+@app.cell
+def _(Path, pl, selected_ciiu_group):
+    verification_cenu = pl.scan_parquet(
+        Path("db/data/cenu_2024.parquet")
+    )
+
+    verification_python_total = (
+        verification_cenu
+        .filter(pl.col("ciiu_group") == selected_ciiu_group)
+        .select(pl.len())
+        .collect()
+        .item()
+    )
+
+    print("Python total:", verification_python_total)
+    return (verification_python_total,)
+
+
+@app.cell
+def _(selected_ciiu_group, verification_python_total, verification_sql_df):
+    verification_sql_total = (
+        verification_sql_df["total_economic_units"].item()
+    )
+
+    print("Selected industry:", selected_ciiu_group)
+    print("SQL total:", verification_sql_total)
+    print("Python total:", verification_python_total)
+
+    print(
+        "Independent verification passed:",
+        verification_sql_total == verification_python_total
+    )
+    return
+
+
 if __name__ == "__main__":
     app.run()
