@@ -107,5 +107,75 @@ def _(departments_df, municipalities_df):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 2. Industry Classification
+
+    Retrieve the CIIU industry hierarchy to support industry
+    selection and economic activity analysis.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, industries, mo):
+    industry_sections_df = mo.sql(
+        f"""
+        SELECT DISTINCT
+            ciiu_section,
+            section_name_en
+        FROM industries
+        WHERE ciiu_section != 'UNKNOWN'
+        ORDER BY ciiu_section;
+        """,
+        engine=con
+    )
+    return (industry_sections_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, industries, mo):
+    industry_divisions_df = mo.sql(
+        f"""
+        SELECT DISTINCT
+            ciiu_section,
+            ciiu_division,
+            division_name_en
+        FROM industries
+        WHERE ciiu_section != 'UNKNOWN'
+        ORDER BY ciiu_division;
+        """,
+        engine=con
+    )
+    return (industry_divisions_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, industries, mo):
+    industry_groups_df = mo.sql(
+        f"""
+        SELECT
+            ciiu_section,
+            ciiu_division,
+            ciiu_group,
+            group_name_en
+        FROM industries
+        WHERE ciiu_section != 'UNKNOWN'
+        ORDER BY ciiu_group;
+        """,
+        engine=con
+    )
+    return (industry_groups_df,)
+
+
+@app.cell
+def _(industry_divisions_df, industry_groups_df, industry_sections_df):
+    print("Industry sections:", industry_sections_df.shape[0])
+    print("Industry divisions:", industry_divisions_df.shape[0])
+    print("Industry groups:", industry_groups_df.shape[0])
+    return
+
+
 if __name__ == "__main__":
     app.run()
