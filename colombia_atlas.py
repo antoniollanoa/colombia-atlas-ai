@@ -349,6 +349,177 @@ def _(
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Market Explorer
+
+    Discover and compare business opportunities across Colombian
+    municipalities based on demographic, economic, industry,
+    and socioeconomic indicators.
+
+    The Market Attractiveness Index (MAI) ranges from 0 to 100.
+    Higher scores indicate greater relative market attractiveness
+    under your selected industry and indicator weights.
+
+    The index is a market screening tool, not a prediction
+    of business profitability.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Market Attractiveness Rankings
+
+    Explore the highest-ranked municipalities within your
+    selected geographic area.
+
+    Rankings are based on the national Market Attractiveness
+    Index benchmark and your applied indicator weights.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    ranking_limit = mo.ui.dropdown(
+        options={
+            "Top 10": 10,
+            "Top 25": 25,
+            "Top 50": 50,
+            "All Municipalities": 1112
+        },
+        value="Top 10",
+        label="Municipalities to Display"
+    )
+
+    ranking_limit
+    return (ranking_limit,)
+
+
+@app.cell
+def _(filtered_mai_df, pl, ranking_limit):
+    market_ranking_display_df = filtered_mai_df.select(
+        pl.col("mai_rank").alias("National Rank"),
+        pl.col("municipality_name").alias("Municipality"),
+        pl.col("state_name").alias("Department"),
+        pl.col("mai_score").round(2).alias("MAI Score"),
+        pl.col("population_2024").alias("Population"),
+        pl.col("population_growth_pct").alias("Population Growth (%)"),
+        pl.col("industry_economic_units").alias("Economic Units"),
+        pl.col("industry_density").round(2).alias("Industry Density"),
+        pl.col("location_quotient").round(2).alias("Location Quotient")
+    ).head(ranking_limit.value)
+    return (market_ranking_display_df,)
+
+
+@app.cell
+def _(filtered_mai_df, market_ranking_display_df, mo):
+    mo.md(
+        f"Showing **{market_ranking_display_df.height:,}** of "
+        f"**{filtered_mai_df.height:,}** eligible municipalities "
+        "within the selected geographic area."
+    )
+    return
+
+
+@app.cell
+def _(market_ranking_display_df, mo):
+    market_ranking_table = mo.ui.table(
+        market_ranking_display_df,
+        pagination=True,
+        page_size=10,
+        selection=None,
+        show_download=True,
+        show_search=True
+    )
+
+    market_ranking_table
+    return
+
+
+@app.cell
+def _(mo):
+    mo.accordion({
+        "Understanding the Indicators": mo.md("""
+    - **National Rank:** Municipality position among all eligible Colombian municipalities.
+    - **MAI Score:** Relative market attractiveness from 0 to 100.
+    - **Population:** Estimated population in 2024.
+    - **Population Growth:** Projected population growth from 2024 to 2030.
+    - **Economic Units:** Observed economic units in the selected industry from the 2024 economic census microdata.
+    - **Industry Density:** Observed industry economic units per 10,000 inhabitants.
+    - **Location Quotient:** Industry concentration relative to the national average.
+
+    A Location Quotient above 1 indicates greater industry concentration than the national average.
+
+    Zero observed economic units does not necessarily indicate an absence of businesses or an untapped market opportunity.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(filtered_mai_df):
+    market_kpi_municipalities = filtered_mai_df.height
+
+    market_kpi_economic_units = (
+        filtered_mai_df["industry_economic_units"].sum()
+    )
+
+    market_kpi_top_municipality = (
+        filtered_mai_df["municipality_name"][0]
+    )
+
+    market_kpi_top_score = (
+        filtered_mai_df["mai_score"][0]
+    )
+    return (
+        market_kpi_economic_units,
+        market_kpi_municipalities,
+        market_kpi_top_municipality,
+        market_kpi_top_score,
+    )
+
+
+@app.cell
+def _(
+    market_kpi_economic_units,
+    market_kpi_municipalities,
+    market_kpi_top_municipality,
+    market_kpi_top_score,
+    mo,
+):
+    mo.hstack([
+        mo.stat(
+            value=f"{market_kpi_municipalities:,}",
+            label="Municipalities Analyzed",
+            caption="Within selected area",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"{market_kpi_economic_units:,}",
+            label="Industry Economic Units",
+            caption="2024 census records",
+            bordered=True
+        ),
+        mo.stat(
+            value=market_kpi_top_municipality,
+            label="Highest-Ranked Municipality",
+            caption="Within selected area",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"{market_kpi_top_score:.2f}",
+            label="Highest MAI Score",
+            caption="Out of 100 points",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Customize Market Attractiveness
 
     Adjust the importance of each economic indicator
