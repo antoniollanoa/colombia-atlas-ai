@@ -13,13 +13,171 @@ def _():
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md("""
-    # Colombia Atlas AI
-    ### Explore Markets. Discover Opportunities.
+    mo.Html("""
+    <div style="
+        background-color: #12372A;
+        padding: 30px;
+        border-radius: 12px;
+        color: white;
+    ">
+        <h1 style="color: white; margin: 0;">
+            Colombia Atlas AI
+        </h1>
 
-    An AI-powered market intelligence tool designed to help
-    entrepreneurs and businesses explore economic opportunities
-    across Colombia using official DANE data.
+        <h3 style="color: #D4A72C;">
+            Explore Markets. Discover Opportunities.
+        </h3>
+
+        <p>
+            AI-powered market intelligence for entrepreneurs
+            and businesses exploring economic opportunities
+            across Colombia.
+        </p>
+
+        <p style="font-size: 13px;">
+            Powered by official DANE data
+        </p>
+    </div>
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Market Configuration
+
+    Define your business objective, select an industry,
+    and explore potential markets across Colombia.
+
+    Customize your analysis based on the economic factors
+    that matter most to your business.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    business_objective = mo.ui.dropdown(
+        options=[
+            "Start a new business",
+            "Expand an existing business",
+            "Conduct market research"
+        ],
+        value="Start a new business",
+        label="Business Objective"
+    )
+
+    business_objective
+    return (business_objective,)
+
+
+@app.cell
+def _(business_objective):
+    print("Selected objective:", business_objective.value)
+    return
+
+
+@app.cell
+def _(available_industries_df):
+    section_options = {}
+
+    for _row in available_industries_df.iter_rows(named=True):
+        _label = _row["ciiu_section"] + " — " + _row["section_name_en"]
+        section_options[_label] = _row["ciiu_section"]
+
+    print(section_options)
+    return (section_options,)
+
+
+@app.cell
+def _(mo, section_options):
+    industry_section = mo.ui.dropdown(
+        options=section_options,
+        value="F — Construction",
+        label="Industry Section"
+    )
+
+    industry_section
+    return (industry_section,)
+
+
+@app.cell
+def _(industry_section):
+    print("Selected section:", industry_section.value)
+    return
+
+
+@app.cell
+def _(available_industries_df, industry_section):
+    division_options = {}
+
+    for _row in available_industries_df.iter_rows(named=True):
+        if _row["ciiu_section"] == industry_section.value:
+            _label = _row["ciiu_division"] + " — " + _row["division_name_en"]
+            division_options[_label] = _row["ciiu_division"]
+
+    print(division_options)
+    return (division_options,)
+
+
+@app.cell
+def _(division_options, mo):
+    industry_division = mo.ui.dropdown(
+        options=division_options,
+        value=list(division_options.keys())[0],
+        label="Industry Division"
+    )
+
+    industry_division
+    return (industry_division,)
+
+
+@app.cell
+def _(industry_division, industry_section):
+    print("Selected section:", industry_section.value)
+    print("Selected division:", industry_division.value)
+    return
+
+
+@app.cell
+def _(available_industries_df, industry_division, industry_section):
+    group_options = {}
+
+    for _row in available_industries_df.iter_rows(named=True):
+        if _row["ciiu_section"] == industry_section.value:
+            if _row["ciiu_division"] == industry_division.value:
+                _label = _row["ciiu_group"] + " — " + _row["group_name_en"]
+                group_options[_label] = _row["ciiu_group"]
+
+    print(group_options)
+    return (group_options,)
+
+
+@app.cell
+def _(group_options, mo):
+    industry_group = mo.ui.dropdown(
+        options=group_options,
+        value=list(group_options.keys())[0],
+        label="Industry Group"
+    )
+
+    industry_group
+    return (industry_group,)
+
+
+@app.cell
+def _(industry_division, industry_group, industry_section):
+    print("Selected section:", industry_section.value)
+    print("Selected division:", industry_division.value)
+    print("Selected group:", industry_group.value)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    *------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------*
     """)
     return
 
@@ -174,6 +332,58 @@ def _(industry_divisions_df, industry_groups_df, industry_sections_df):
     print("Industry sections:", industry_sections_df.shape[0])
     print("Industry divisions:", industry_divisions_df.shape[0])
     print("Industry groups:", industry_groups_df.shape[0])
+    return
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, industries, mo):
+    available_industries_df = mo.sql(
+        f"""
+        SELECT
+            i.ciiu_section,
+            i.section_name_en,
+            i.ciiu_division,
+            i.division_name_en,
+            i.ciiu_group,
+            i.group_name_en,
+            SUM(b.economic_units) AS national_economic_units
+        FROM industries AS i
+        INNER JOIN business_statistics AS b
+            ON i.ciiu_group = b.ciiu_group
+        WHERE i.ciiu_section != 'UNKNOWN'
+        GROUP BY
+            i.ciiu_section,
+            i.section_name_en,
+            i.ciiu_division,
+            i.division_name_en,
+            i.ciiu_group,
+            i.group_name_en
+        ORDER BY
+            i.ciiu_section,
+            i.ciiu_division,
+            i.ciiu_group;
+        """,
+        engine=con
+    )
+    return (available_industries_df,)
+
+
+@app.cell
+def _(available_industries_df):
+    print("Available sections:",
+          available_industries_df["ciiu_section"].n_unique())
+
+    print("Available divisions:",
+          available_industries_df["ciiu_division"].n_unique())
+
+    print("Available groups:",
+          available_industries_df["ciiu_group"].n_unique())
+
+    print("Total economic units:",
+          available_industries_df["national_economic_units"].sum())
+
+    print("Missing values:",
+          available_industries_df.null_count().sum_horizontal().item())
     return
 
 
@@ -761,8 +971,8 @@ def _(municipal_indicators_df):
 
 
 @app.cell
-def _():
-    selected_ciiu_group = "432"
+def _(industry_group):
+    selected_ciiu_group = industry_group.value
     return (selected_ciiu_group,)
 
 
