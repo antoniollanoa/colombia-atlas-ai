@@ -174,6 +174,86 @@ def _(industry_division, industry_group, industry_section):
     return
 
 
+@app.cell
+def _(departments_df):
+    department_options = {"All Departments": "ALL"}
+
+    for _row in departments_df.iter_rows(named=True):
+        department_options[_row["state_name"]] = _row["state_code"]
+
+    print(department_options)
+    return (department_options,)
+
+
+@app.cell
+def _(department_options, mo):
+    selected_department = mo.ui.dropdown(
+        options=department_options,
+        value="All Departments",
+        label="Department"
+    )
+
+    selected_department
+    return (selected_department,)
+
+
+@app.cell
+def _(department_options, selected_department):
+    for _name, _code in department_options.items():
+        if _code == selected_department.value:
+            print("Selected department:", _name)
+            print("Department code:", _code)
+
+    print("Available options:", len(department_options))
+    return
+
+
+@app.cell
+def _(municipal_indicators_df, selected_department):
+    municipality_options = {}
+
+    for _row in municipal_indicators_df.iter_rows(named=True):
+        if selected_department.value == "ALL" or _row["state_code"] == selected_department.value:
+            _label = _row["municipality_name"] + " — " + _row["state_name"]
+            municipality_options[_label] = _row["municipality_code"]
+
+    municipality_options = dict(sorted(municipality_options.items()))
+    return (municipality_options,)
+
+
+@app.cell
+def _(mo, municipality_options):
+    selected_municipality = mo.ui.dropdown(
+        options=municipality_options,
+        value=list(municipality_options.keys())[0],
+        label="Municipality"
+    )
+
+    selected_municipality
+    return (selected_municipality,)
+
+
+@app.cell
+def _(
+    department_options,
+    municipality_options,
+    selected_department,
+    selected_municipality,
+):
+    for _name, _code in department_options.items():
+        if _code == selected_department.value:
+            print("Selected department:", _name)
+            print("Department code:", _code)
+
+    for _name, _code in municipality_options.items():
+        if _code == selected_municipality.value:
+            print("Selected municipality:", _name)
+            print("Municipality code:", _code)
+
+    print("Available municipalities:", len(municipality_options))
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -1195,6 +1275,52 @@ def _(mai_results_df):
 
     mai_ranked_df
     return (mai_ranked_df,)
+
+
+@app.cell
+def _(mai_ranked_df, pl, selected_department):
+    if selected_department.value == "ALL":
+        filtered_mai_df = mai_ranked_df.clone()
+    else:
+        filtered_mai_df = mai_ranked_df.filter(
+            pl.col("state_code") == selected_department.value
+        )
+    return (filtered_mai_df,)
+
+
+@app.cell
+def _(filtered_mai_df, pl):
+    filtered_top10_df = filtered_mai_df.select(
+        "mai_rank",
+        "municipality_name",
+        "state_name",
+        "population_2024",
+        "industry_economic_units",
+        "industry_density",
+        "location_quotient",
+        pl.col("mai_score").round(2)
+    ).head(10)
+
+    filtered_top10_df
+    return
+
+
+@app.cell
+def _(mai_ranked_df, pl, selected_municipality):
+    selected_market_df = mai_ranked_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    )
+
+    selected_market_df
+    return (selected_market_df,)
+
+
+@app.cell
+def _(filtered_mai_df, mai_ranked_df, selected_market_df):
+    print("Municipalities nationwide:", mai_ranked_df.height)
+    print("Municipalities in selected area:", filtered_mai_df.height)
+    print("Selected market records:", selected_market_df.height)
+    return
 
 
 @app.cell
