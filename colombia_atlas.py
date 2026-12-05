@@ -267,5 +267,93 @@ def _(municipality_population_df, population_growth_df, urbanization_df):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 4. Economic Indicators
+
+    Analyze municipal economic output, value added per capita,
+    and historical economic performance.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, mo, value_added):
+    value_added_df = mo.sql(
+        f"""
+        SELECT
+            municipality_code,
+            year,
+            value_added_billion_cop
+        FROM value_added
+        ORDER BY municipality_code, year;
+        """,
+        engine=con
+    )
+    return (value_added_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, mo, population, value_added):
+    value_added_per_capita_df = mo.sql(
+        f"""
+        SELECT
+            v.municipality_code,
+            v.year,
+            v.value_added_billion_cop,
+            p.population,
+            ROUND(
+                v.value_added_billion_cop * 1000000000.0
+                / NULLIF(p.population, 0),
+                2
+            ) AS value_added_per_capita_cop
+        FROM value_added AS v
+        INNER JOIN population AS p
+            ON v.municipality_code = p.municipality_code
+            AND v.year = p.year
+        WHERE v.year = 2024
+            AND p.geographic_area = 'Total'
+        ORDER BY value_added_per_capita_cop DESC;
+        """,
+        engine=con
+    )
+    return (value_added_per_capita_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, mo, value_added):
+    economic_growth_df = mo.sql(
+        f"""
+        SELECT
+            v1.municipality_code,
+            v1.value_added_billion_cop AS value_added_2019,
+            v2.value_added_billion_cop AS value_added_2024,
+            ROUND(
+                (v2.value_added_billion_cop
+                - v1.value_added_billion_cop) * 100.0
+                / NULLIF(v1.value_added_billion_cop, 0),
+                2
+            ) AS nominal_economic_growth_pct
+        FROM value_added AS v1
+        INNER JOIN value_added AS v2
+            ON v1.municipality_code = v2.municipality_code
+        WHERE v1.year = 2019
+            AND v2.year = 2024
+        ORDER BY nominal_economic_growth_pct DESC;
+        """,
+        engine=con
+    )
+    return (economic_growth_df,)
+
+
+@app.cell
+def _(economic_growth_df, value_added_df, value_added_per_capita_df):
+    print("Historical value added records:", value_added_df.shape[0])
+    print("Value added per capita records:", value_added_per_capita_df.shape[0])
+    print("Economic growth records:", economic_growth_df.shape[0])
+    return
+
+
 if __name__ == "__main__":
     app.run()
