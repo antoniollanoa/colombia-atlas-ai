@@ -254,6 +254,98 @@ def _(
     return
 
 
+@app.cell
+def _(mo):
+    enable_comparison = mo.ui.checkbox(
+        value=False,
+        label="Compare with another municipality"
+    )
+
+    enable_comparison
+    return (enable_comparison,)
+
+
+@app.cell
+def _(department_options, enable_comparison, mo):
+    comparison_department = mo.ui.dropdown(
+        options=department_options,
+        value="All Departments",
+        label="Comparison Department"
+    )
+
+    comparison_department if enable_comparison.value else mo.md("")
+    return (comparison_department,)
+
+
+@app.cell
+def _(comparison_department, municipal_indicators_df, selected_municipality):
+    comparison_options = {}
+
+    for _row in municipal_indicators_df.iter_rows(named=True):
+        if comparison_department.value == "ALL" or _row["state_code"] == comparison_department.value:
+            if _row["municipality_code"] != selected_municipality.value:
+                _label = _row["municipality_name"] + " — " + _row["state_name"]
+                comparison_options[_label] = _row["municipality_code"]
+
+    comparison_options = dict(sorted(comparison_options.items()))
+    return (comparison_options,)
+
+
+@app.cell
+def _(comparison_options, mo):
+    comparison_municipality = mo.ui.dropdown(
+        options=comparison_options,
+        value=list(comparison_options.keys())[0] if comparison_options else None,
+        label="Comparison Municipality",
+        searchable=True
+    )
+    return (comparison_municipality,)
+
+
+@app.cell
+def _(comparison_municipality, comparison_options, enable_comparison, mo):
+    if enable_comparison.value:
+        if comparison_options:
+            mo.output.replace(comparison_municipality)
+        else:
+            mo.output.replace(
+                mo.md("No other municipalities available in this department.")
+            )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_department,
+    comparison_municipality,
+    comparison_options,
+    department_options,
+    enable_comparison,
+    selected_municipality,
+):
+    print("Comparison enabled:", enable_comparison.value)
+
+    if enable_comparison.value:
+        for _name, _code in department_options.items():
+            if _code == comparison_department.value:
+                print("Comparison department:", _name)
+
+        for _name, _code in comparison_options.items():
+            if _code == comparison_municipality.value:
+                print("Comparison municipality:", _name)
+                print("Municipality code:", _code)
+
+        print("Available comparison municipalities:",
+              len(comparison_options))
+
+        if comparison_municipality.value is not None:
+            print("Different municipalities:",
+                  selected_municipality.value != comparison_municipality.value)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -1313,6 +1405,64 @@ def _(mai_ranked_df, pl, selected_municipality):
 
     selected_market_df
     return (selected_market_df,)
+
+
+@app.cell
+def _(comparison_municipality, enable_comparison, mai_ranked_df, pl):
+    if enable_comparison.value and comparison_municipality.value is not None:
+        comparison_market_df = mai_ranked_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        )
+    else:
+        comparison_market_df = mai_ranked_df.head(0)
+    return (comparison_market_df,)
+
+
+@app.cell
+def _(comparison_market_df, pl, selected_market_df):
+    market_comparison_df = pl.concat([
+        selected_market_df,
+        comparison_market_df
+    ])
+
+    market_comparison_df
+    return (market_comparison_df,)
+
+
+@app.cell
+def _(market_comparison_df, pl):
+    comparison_summary_df = market_comparison_df.select(
+        "municipality_name",
+        "state_name",
+        "mai_rank",
+        pl.col("mai_score").round(2),
+        "population_2024",
+        "population_growth_pct",
+        "value_added_per_capita_cop",
+        "industry_economic_units",
+        "industry_density",
+        "location_quotient",
+        "poverty_total"
+    )
+
+    comparison_summary_df
+    return
+
+
+@app.cell
+def _(
+    comparison_market_df,
+    enable_comparison,
+    market_comparison_df,
+    selected_market_df,
+):
+    print("Comparison enabled:", enable_comparison.value)
+    print("Primary market records:", selected_market_df.height)
+    print("Comparison market records:", comparison_market_df.height)
+    print("Combined market records:", market_comparison_df.height)
+    print("Unique municipalities:",
+          market_comparison_df["municipality_code"].n_unique())
+    return
 
 
 @app.cell
