@@ -470,5 +470,133 @@ def _(
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 6. Location Quotient
+
+    Measure the relative specialization of municipalities
+    in specific industries compared with the national economy.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, mo):
+    location_quotient_df = mo.sql(
+        f"""
+        WITH municipal_totals AS (
+            SELECT
+                municipality_code,
+                SUM(economic_units) AS municipal_total
+            FROM business_statistics
+            GROUP BY municipality_code
+        ),
+
+        industry_totals AS (
+            SELECT
+                ciiu_group,
+                SUM(economic_units) AS industry_total
+            FROM business_statistics
+            GROUP BY ciiu_group
+        ),
+
+        national_total AS (
+            SELECT
+                SUM(economic_units) AS national_total
+            FROM business_statistics
+        )
+
+        SELECT
+            b.municipality_code,
+            b.ciiu_group,
+            b.economic_units,
+            m.municipal_total,
+            i.industry_total,
+            n.national_total,
+            ROUND(
+                (b.economic_units * 1.0 / m.municipal_total)
+                /
+                (i.industry_total * 1.0 / n.national_total),
+                4
+            ) AS location_quotient
+        FROM business_statistics AS b
+        INNER JOIN municipal_totals AS m
+            ON b.municipality_code = m.municipality_code
+        INNER JOIN industry_totals AS i
+            ON b.ciiu_group = i.ciiu_group
+        CROSS JOIN national_total AS n
+        ORDER BY location_quotient DESC;
+        """,
+        engine=con
+    )
+    return (location_quotient_df,)
+
+
+@app.cell
+def _(location_quotient_df):
+    print("Location quotient records:", location_quotient_df.shape[0])
+
+    print("Missing LQ values:",
+          location_quotient_df["location_quotient"].null_count())
+
+    print("Minimum LQ:",
+          location_quotient_df["location_quotient"].min())
+
+    print("Maximum LQ:",
+          location_quotient_df["location_quotient"].max())
+
+    print("Total economic units:",
+          location_quotient_df["economic_units"].sum())
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, departments, industries, location_quotient_df, mo, municipalities):
+    extreme_lq_df = mo.sql(
+        f"""
+        SELECT
+            m.municipality_name,
+            d.state_name,
+            l.ciiu_group,
+            i.group_name_en,
+            l.economic_units,
+            l.municipal_total,
+            l.industry_total,
+            l.location_quotient
+        FROM location_quotient_df AS l
+        INNER JOIN municipalities AS m
+            ON l.municipality_code = m.municipality_code
+        INNER JOIN departments AS d
+            ON m.state_code = d.state_code
+        INNER JOIN industries AS i
+            ON l.ciiu_group = i.ciiu_group
+        ORDER BY l.location_quotient DESC
+        LIMIT 10;
+        """,
+        engine=con
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, location_quotient_df, mo):
+    lq_distribution_df = mo.sql(
+        f"""
+        SELECT
+            MIN(location_quotient) AS minimum,
+            AVG(location_quotient) AS average,
+            MEDIAN(location_quotient) AS median,
+            QUANTILE_CONT(location_quotient, 0.90) AS percentile_90,
+            QUANTILE_CONT(location_quotient, 0.95) AS percentile_95,
+            QUANTILE_CONT(location_quotient, 0.99) AS percentile_99,
+            MAX(location_quotient) AS maximum
+        FROM location_quotient_df;
+        """,
+        engine=con
+    )
+    return
+
+
 if __name__ == "__main__":
     app.run()
