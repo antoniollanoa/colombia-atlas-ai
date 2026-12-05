@@ -31,7 +31,7 @@ def _():
     import altair as alt
     from pathlib import Path
 
-    return Path, duckdb
+    return Path, duckdb, pl
 
 
 @app.cell
@@ -688,6 +688,411 @@ def _(
 
     print("Missing unemployment values:",
           latest_socioeconomic_df["unemployment_rate"].null_count())
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 8. Market Attractiveness Index (MAI)
+
+    Combine demographic, economic, industry, and socioeconomic
+    indicators into a weighted score from 0 to 100 to compare
+    potential business markets across Colombia.
+    """)
+    return
+
+
+@app.cell
+def _(
+    con,
+    mo,
+    municipal_poverty_df,
+    municipalities_df,
+    municipality_business_df,
+    population_growth_df,
+    value_added_per_capita_df,
+):
+    municipal_indicators_df = mo.sql(
+        f"""
+        SELECT
+            m.municipality_code,
+            m.municipality_name,
+            m.state_code,
+            m.state_name,
+            p.population_2024,
+            p.population_growth_pct,
+            v.value_added_per_capita_cop,
+            s.poverty_total,
+            b.total_economic_units
+        FROM municipalities_df AS m
+        INNER JOIN population_growth_df AS p
+            ON m.municipality_code = p.municipality_code
+        INNER JOIN value_added_per_capita_df AS v
+            ON m.municipality_code = v.municipality_code
+        INNER JOIN municipal_poverty_df AS s
+            ON m.municipality_code = s.municipality_code
+        INNER JOIN municipality_business_df AS b
+            ON m.municipality_code = b.municipality_code
+        ORDER BY m.municipality_name;
+        """,
+        engine=con
+    )
+    return (municipal_indicators_df,)
+
+
+@app.cell
+def _(municipal_indicators_df):
+    print("Municipal indicator records:",
+          municipal_indicators_df.shape[0])
+
+    print("Unique municipalities:",
+          municipal_indicators_df["municipality_code"].n_unique())
+
+    print("Missing values:")
+    print(municipal_indicators_df.null_count())
+    return
+
+
+@app.cell
+def _(municipal_indicators_df):
+    print(municipal_indicators_df.null_count().sum_horizontal().item())
+    return
+
+
+@app.cell
+def _():
+    selected_ciiu_group = "432"
+    return (selected_ciiu_group,)
+
+
+@app.cell(hide_code=True)
+def _(
+    con,
+    industry_density_df,
+    location_quotient_df,
+    mo,
+    municipal_indicators_df,
+    municipality_industry_df,
+    selected_ciiu_group,
+):
+    mai_indicators_df = mo.sql(
+        f"""
+        SELECT
+            m.*,
+            COALESCE(b.economic_units, 0) AS industry_economic_units,
+            COALESCE(d.industry_density, 0) AS industry_density,
+            COALESCE(l.location_quotient, 0) AS location_quotient
+        FROM municipal_indicators_df AS m
+        LEFT JOIN municipality_industry_df AS b
+            ON m.municipality_code = b.municipality_code
+            AND b.ciiu_group = '{selected_ciiu_group}'
+        LEFT JOIN industry_density_df AS d
+            ON m.municipality_code = d.municipality_code
+            AND d.ciiu_group = '{selected_ciiu_group}'
+        LEFT JOIN location_quotient_df AS l
+            ON m.municipality_code = l.municipality_code
+            AND l.ciiu_group = '{selected_ciiu_group}'
+        ORDER BY m.municipality_name;
+        """,
+        engine=con
+    )
+    return (mai_indicators_df,)
+
+
+@app.cell
+def _(mai_indicators_df, pl):
+    print("MAI indicator records:", mai_indicators_df.shape[0])
+
+    print("Unique municipalities:",
+          mai_indicators_df["municipality_code"].n_unique())
+
+    print("Total missing values:",
+          mai_indicators_df.null_count().sum_horizontal().item())
+
+    print("Municipalities with industry presence:",
+          mai_indicators_df.filter(
+              pl.col("industry_economic_units") > 0
+          ).height)
+
+    print("Municipalities without industry presence:",
+          mai_indicators_df.filter(
+              pl.col("industry_economic_units") == 0
+          ).height)
+
+    print("Total selected industry economic units:",
+          mai_indicators_df["industry_economic_units"].sum())
+    return
+
+
+@app.function
+def normalize_indicator(value, minimum, maximum):
+
+    if maximum == minimum:
+        return 50
+
+    score = (value - minimum) / (maximum - minimum) * 100
+
+    return score
+
+
+@app.cell
+def _():
+    print("Minimum:", normalize_indicator(10000, 10000, 100000))
+
+    print("Middle:", normalize_indicator(55000, 10000, 100000))
+
+    print("Maximum:", normalize_indicator(100000, 10000, 100000))
+
+    print("Equal values:", normalize_indicator(100, 100, 100))
+    return
+
+
+@app.cell
+def _(mai_indicators_df, pl):
+    mai_columns = [
+        "population_2024",
+        "population_growth_pct",
+        "value_added_per_capita_cop",
+        "industry_density",
+        "location_quotient",
+        "poverty_total"
+    ]
+
+    normalized_mai_df = mai_indicators_df.clone()
+
+    for indicator in mai_columns:
+
+        minimum = mai_indicators_df[indicator].min()
+        maximum = mai_indicators_df[indicator].max()
+
+        scores = []
+
+        for value in mai_indicators_df[indicator]:
+
+            score = normalize_indicator(value, minimum, maximum)
+
+            if indicator == "poverty_total":
+                score = 100 - score
+
+            scores.append(score)
+
+        normalized_mai_df = normalized_mai_df.with_columns(
+            pl.Series(indicator + "_score", scores)
+        )
+
+    normalized_mai_df
+    return mai_columns, normalized_mai_df
+
+
+@app.cell
+def _(mai_columns, normalized_mai_df):
+    print("Normalized records:", normalized_mai_df.height)
+    print("Total columns:", normalized_mai_df.width)
+
+    for _indicator in mai_columns:
+
+        _score_column = _indicator + "_score"
+
+        print(
+            _score_column,
+            "Minimum:", normalized_mai_df[_score_column].min(),
+            "Maximum:", normalized_mai_df[_score_column].max()
+        )
+    return
+
+
+@app.cell
+def _():
+    mai_weights = {
+        "population_2024_score": 0.25,
+        "population_growth_pct_score": 0.15,
+        "value_added_per_capita_cop_score": 0.20,
+        "industry_density_score": 0.10,
+        "location_quotient_score": 0.15,
+        "poverty_total_score": 0.15
+    }
+    return (mai_weights,)
+
+
+@app.cell
+def _(mai_weights):
+    total_mai_weight = sum(mai_weights.values())
+
+    print("Total weight:", round(total_mai_weight, 4))
+    print("Total percentage:", round(total_mai_weight * 100, 2))
+    return
+
+
+@app.function
+def calculate_mai(record, weights):
+
+    total_score = 0
+
+    for indicator_name in weights:
+
+        indicator_score = record[indicator_name]
+        indicator_weight = weights[indicator_name]
+
+        total_score += indicator_score * indicator_weight
+
+    return total_score
+
+
+@app.cell
+def _(mai_weights):
+    test_mai_record = {
+        "population_2024_score": 80,
+        "population_growth_pct_score": 60,
+        "value_added_per_capita_cop_score": 70,
+        "industry_density_score": 40,
+        "location_quotient_score": 50,
+        "poverty_total_score": 90
+    }
+
+    print("Test MAI:", calculate_mai(test_mai_record, mai_weights))
+    return
+
+
+@app.cell
+def _(mai_weights, normalized_mai_df, pl):
+    mai_scores = []
+
+    for _record in normalized_mai_df.iter_rows(named=True):
+
+        _mai_score = calculate_mai(_record, mai_weights)
+
+        mai_scores.append(_mai_score)
+
+    mai_results_df = normalized_mai_df.with_columns(
+        pl.Series("mai_score", mai_scores)
+    )
+
+    mai_results_df
+    return (mai_results_df,)
+
+
+@app.cell
+def _(mai_results_df):
+    mai_ranked_df = (
+        mai_results_df
+        .sort(
+            ["mai_score", "municipality_code"],
+            descending=[True, False]
+        )
+        .with_row_index("mai_rank", offset=1)
+    )
+
+    mai_ranked_df
+    return (mai_ranked_df,)
+
+
+@app.cell
+def _(mai_ranked_df, pl):
+    mai_top10_df = mai_ranked_df.select(
+        "mai_rank",
+        "municipality_name",
+        "state_name",
+        "population_2024",
+        "industry_economic_units",
+        "industry_density",
+        "location_quotient",
+        pl.col("mai_score").round(2)
+    ).head(10)
+
+    mai_top10_df
+    return
+
+
+@app.cell
+def _(mai_ranked_df):
+    print("Ranked municipalities:", mai_ranked_df.height)
+
+    print("Unique municipalities:",
+          mai_ranked_df["municipality_code"].n_unique())
+
+    print("Minimum MAI:", mai_ranked_df["mai_score"].min())
+
+    print("Maximum MAI:", mai_ranked_df["mai_score"].max())
+
+    print("Average MAI:", mai_ranked_df["mai_score"].mean())
+
+    print("Missing MAI scores:",
+          mai_ranked_df["mai_score"].null_count())
+    return
+
+
+@app.cell
+def _(mai_ranked_df, pl):
+    mai_diagnostics_df = mai_ranked_df.select(
+        "mai_rank",
+        "municipality_name",
+        "state_name",
+        "industry_economic_units",
+        (pl.col("population_2024_score") * 0.25)
+            .round(2).alias("population_points"),
+        (pl.col("population_growth_pct_score") * 0.15)
+            .round(2).alias("growth_points"),
+        (pl.col("value_added_per_capita_cop_score") * 0.20)
+            .round(2).alias("economic_points"),
+        (pl.col("industry_density_score") * 0.10)
+            .round(2).alias("density_points"),
+        (pl.col("location_quotient_score") * 0.15)
+            .round(2).alias("lq_points"),
+        (pl.col("poverty_total_score") * 0.15)
+            .round(2).alias("poverty_points"),
+        pl.col("mai_score").round(2)
+    ).head(10)
+
+    mai_diagnostics_df
+    return
+
+
+@app.cell
+def _(con, mo, national_industry_df):
+    selected_industry_check_df = mo.sql(
+        f"""
+        SELECT
+            ciiu_group,
+            group_name_en,
+            national_economic_units
+        FROM national_industry_df
+        WHERE ciiu_group = '432';
+        """,
+        engine=con
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, mo, national_industry_df, selected_ciiu_group):
+    national_industry_check_df = mo.sql(
+        f"""
+        SELECT
+            ciiu_group,
+            group_name_en,
+            national_economic_units
+        FROM national_industry_df
+        WHERE ciiu_group = '{selected_ciiu_group}';
+        """,
+        engine=con
+    )
+    return (national_industry_check_df,)
+
+
+@app.cell
+def _(mai_indicators_df, national_industry_check_df, selected_ciiu_group):
+    print("Selected CIIU:", selected_ciiu_group)
+
+    print("Calculated economic units:",
+          mai_indicators_df["industry_economic_units"].sum())
+
+    print("National economic units:",
+          national_industry_check_df["national_economic_units"].sum())
+
+    print("Validation passed:",
+          mai_indicators_df["industry_economic_units"].sum()
+          == national_industry_check_df["national_economic_units"].sum())
     return
 
 
