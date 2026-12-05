@@ -355,5 +355,120 @@ def _(economic_growth_df, value_added_df, value_added_per_capita_df):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 5. Business Statistics
+
+    Analyze the distribution, concentration, and density of
+    economic units across Colombian municipalities and industries.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, mo):
+    municipality_business_df = mo.sql(
+        f"""
+        SELECT
+            municipality_code,
+            SUM(economic_units) AS total_economic_units
+        FROM business_statistics
+        GROUP BY municipality_code
+        ORDER BY total_economic_units DESC;
+        """,
+        engine=con
+    )
+    return (municipality_business_df,)
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, industries, mo):
+    national_industry_df = mo.sql(
+        f"""
+        SELECT
+            b.ciiu_group,
+            i.group_name_en,
+            SUM(b.economic_units) AS national_economic_units
+        FROM business_statistics AS b
+        INNER JOIN industries AS i
+            ON b.ciiu_group = i.ciiu_group
+        GROUP BY
+            b.ciiu_group,
+            i.group_name_en
+        ORDER BY national_economic_units DESC;
+        """,
+        engine=con
+    )
+    return (national_industry_df,)
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, industries, mo):
+    municipality_industry_df = mo.sql(
+        f"""
+        SELECT
+            b.municipality_code,
+            b.ciiu_group,
+            i.group_name_en,
+            b.economic_units
+        FROM business_statistics AS b
+        INNER JOIN industries AS i
+            ON b.ciiu_group = i.ciiu_group
+        ORDER BY
+            b.municipality_code,
+            b.economic_units DESC;
+        """,
+        engine=con
+    )
+    return (municipality_industry_df,)
+
+
+@app.cell(hide_code=True)
+def _(business_statistics, con, mo, population):
+    industry_density_df = mo.sql(
+        f"""
+        SELECT
+            b.municipality_code,
+            b.ciiu_group,
+            b.economic_units,
+            p.population,
+            ROUND(
+                b.economic_units * 10000.0
+                / NULLIF(p.population, 0),
+                2
+            ) AS industry_density
+        FROM business_statistics AS b
+        INNER JOIN population AS p
+            ON b.municipality_code = p.municipality_code
+        WHERE p.year = 2024
+            AND p.geographic_area = 'Total'
+        ORDER BY industry_density DESC;
+        """,
+        engine=con
+    )
+    return (industry_density_df,)
+
+
+@app.cell
+def _(
+    industry_density_df,
+    municipality_business_df,
+    municipality_industry_df,
+    national_industry_df,
+):
+    print("Municipality business records:", municipality_business_df.shape[0])
+    print("National industry records:", national_industry_df.shape[0])
+    print("Municipality industry records:", municipality_industry_df.shape[0])
+    print("Industry density records:", industry_density_df.shape[0])
+
+    print("Total municipal economic units:",
+          municipality_business_df["total_economic_units"].sum())
+
+    print("Total national economic units:",
+          national_industry_df["national_economic_units"].sum())
+    return
+
+
 if __name__ == "__main__":
     app.run()
