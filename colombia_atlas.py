@@ -349,6 +349,131 @@ def _(
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Customize Market Attractiveness
+
+    Adjust the importance of each economic indicator
+    according to your business priorities.
+
+    The combined weights must equal 100%.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    weight_population = mo.ui.slider(
+        start=0, stop=100, step=5, value=25,
+        label="Population (%)", show_value=True
+    )
+
+    weight_growth = mo.ui.slider(
+        start=0, stop=100, step=5, value=15,
+        label="Population Growth (%)", show_value=True
+    )
+
+    weight_economic = mo.ui.slider(
+        start=0, stop=100, step=5, value=20,
+        label="Value Added per Capita (%)", show_value=True
+    )
+
+    weight_density = mo.ui.slider(
+        start=0, stop=100, step=5, value=10,
+        label="Industry Density (%)", show_value=True
+    )
+
+    weight_lq = mo.ui.slider(
+        start=0, stop=100, step=5, value=15,
+        label="Location Quotient (%)", show_value=True
+    )
+
+    weight_poverty = mo.ui.slider(
+        start=0, stop=100, step=5, value=15,
+        label="Multidimensional Poverty (%)", show_value=True
+    )
+
+    mo.vstack([
+        weight_population,
+        weight_growth,
+        weight_economic,
+        weight_density,
+        weight_lq,
+        weight_poverty
+    ])
+    return (
+        weight_density,
+        weight_economic,
+        weight_growth,
+        weight_lq,
+        weight_population,
+        weight_poverty,
+    )
+
+
+@app.cell
+def _(
+    weight_density,
+    weight_economic,
+    weight_growth,
+    weight_lq,
+    weight_population,
+    weight_poverty,
+):
+    total_selected_weight = (
+        weight_population.value
+        + weight_growth.value
+        + weight_economic.value
+        + weight_density.value
+        + weight_lq.value
+        + weight_poverty.value
+    )
+
+    print("Total selected weight:", total_selected_weight, "%")
+    return (total_selected_weight,)
+
+
+@app.cell
+def _(mo, total_selected_weight):
+    if total_selected_weight == 100:
+        weight_validation = mo.callout(
+            mo.md("**Valid configuration:** Your selected weights are applied."),
+            kind="success"
+        )
+    else:
+        weight_validation = mo.callout(
+            mo.md(
+                f"**Invalid configuration:** Total weight is "
+                f"{total_selected_weight}%. Default weights are being "
+                "applied until your selected weights equal 100%."
+            ),
+            kind="warn"
+        )
+
+    weight_validation
+    return
+
+
+@app.cell
+def _(mai_weights, total_mai_weight, total_selected_weight):
+    print("Selected weight total:", total_selected_weight, "%")
+    print("Applied weights:")
+
+    for _indicator, _weight in mai_weights.items():
+        print(_indicator, ":", round(_weight * 100, 2), "%")
+
+    print("Applied weight total:",
+          round(total_mai_weight * 100, 2), "%")
+    return
+
+
+@app.cell
+def _(mai_top10_df):
+    mai_top10_df
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     *------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------*
     """)
     return
@@ -1286,7 +1411,7 @@ def _(mai_columns, normalized_mai_df):
 
 @app.cell
 def _():
-    mai_weights = {
+    default_mai_weights = {
         "population_2024_score": 0.25,
         "population_growth_pct_score": 0.15,
         "value_added_per_capita_cop_score": 0.20,
@@ -1294,13 +1419,38 @@ def _():
         "location_quotient_score": 0.15,
         "poverty_total_score": 0.15
     }
-    return (mai_weights,)
+    return (default_mai_weights,)
 
 
 @app.cell
-def _(mai_weights):
-    total_mai_weight = sum(mai_weights.values())
+def _(
+    default_mai_weights,
+    total_selected_weight,
+    weight_density,
+    weight_economic,
+    weight_growth,
+    weight_lq,
+    weight_population,
+    weight_poverty,
+):
+    if total_selected_weight == 100:
+        mai_weights = {
+            "population_2024_score": weight_population.value / 100,
+            "population_growth_pct_score": weight_growth.value / 100,
+            "value_added_per_capita_cop_score": weight_economic.value / 100,
+            "industry_density_score": weight_density.value / 100,
+            "location_quotient_score": weight_lq.value / 100,
+            "poverty_total_score": weight_poverty.value / 100
+        }
+    else:
+        mai_weights = default_mai_weights.copy()
 
+    total_mai_weight = sum(mai_weights.values())
+    return mai_weights, total_mai_weight
+
+
+@app.cell
+def _(total_mai_weight):
     print("Total weight:", round(total_mai_weight, 4))
     print("Total percentage:", round(total_mai_weight * 100, 2))
     return
@@ -1487,7 +1637,7 @@ def _(mai_ranked_df, pl):
     ).head(10)
 
     mai_top10_df
-    return
+    return (mai_top10_df,)
 
 
 @app.cell
@@ -1509,25 +1659,45 @@ def _(mai_ranked_df):
 
 
 @app.cell
-def _(mai_ranked_df, pl):
+def _(mai_ranked_df, mai_weights, pl):
     mai_diagnostics_df = mai_ranked_df.select(
         "mai_rank",
         "municipality_name",
         "state_name",
         "industry_economic_units",
-        (pl.col("population_2024_score") * 0.25)
-            .round(2).alias("population_points"),
-        (pl.col("population_growth_pct_score") * 0.15)
-            .round(2).alias("growth_points"),
-        (pl.col("value_added_per_capita_cop_score") * 0.20)
-            .round(2).alias("economic_points"),
-        (pl.col("industry_density_score") * 0.10)
-            .round(2).alias("density_points"),
-        (pl.col("location_quotient_score") * 0.15)
-            .round(2).alias("lq_points"),
-        (pl.col("poverty_total_score") * 0.15)
-            .round(2).alias("poverty_points"),
+
+        (
+            pl.col("population_2024_score")
+            * mai_weights["population_2024_score"]
+        ).round(2).alias("population_points"),
+
+        (
+            pl.col("population_growth_pct_score")
+            * mai_weights["population_growth_pct_score"]
+        ).round(2).alias("growth_points"),
+
+        (
+            pl.col("value_added_per_capita_cop_score")
+            * mai_weights["value_added_per_capita_cop_score"]
+        ).round(2).alias("economic_points"),
+
+        (
+            pl.col("industry_density_score")
+            * mai_weights["industry_density_score"]
+        ).round(2).alias("density_points"),
+
+        (
+            pl.col("location_quotient_score")
+            * mai_weights["location_quotient_score"]
+        ).round(2).alias("lq_points"),
+
+        (
+            pl.col("poverty_total_score")
+            * mai_weights["poverty_total_score"]
+        ).round(2).alias("poverty_points"),
+
         pl.col("mai_score").round(2)
+
     ).head(10)
 
     mai_diagnostics_df
