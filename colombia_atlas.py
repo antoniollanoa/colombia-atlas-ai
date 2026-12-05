@@ -177,5 +177,95 @@ def _(industry_divisions_df, industry_groups_df, industry_sections_df):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 3. Demographic Indicators
+
+    Analyze municipality population, projected population growth,
+    and urbanization to understand potential market size.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(con, mo, population):
+    municipality_population_df = mo.sql(
+        f"""
+        SELECT
+            municipality_code,
+            year,
+            population
+        FROM population
+        WHERE geographic_area = 'Total'
+        ORDER BY municipality_code, year;
+        """,
+        engine=con
+    )
+    return (municipality_population_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, mo, population):
+    population_growth_df = mo.sql(
+        f"""
+        SELECT
+            p1.municipality_code,
+            p1.population AS population_2024,
+            p2.population AS population_2030,
+            ROUND(
+                (p2.population - p1.population) * 100.0
+                / NULLIF(p1.population, 0),
+                2
+            ) AS population_growth_pct
+        FROM population AS p1
+        INNER JOIN population AS p2
+            ON p1.municipality_code = p2.municipality_code
+        WHERE p1.year = 2024
+            AND p2.year = 2030
+            AND p1.geographic_area = 'Total'
+            AND p2.geographic_area = 'Total'
+        ORDER BY population_growth_pct DESC;
+        """,
+        engine=con
+    )
+    return (population_growth_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, mo, population):
+    urbanization_df = mo.sql(
+        f"""
+        SELECT
+            p1.municipality_code,
+            p1.population AS urban_population,
+            p2.population AS total_population,
+            ROUND(
+                p1.population * 100.0
+                / NULLIF(p2.population, 0),
+                2
+            ) AS urbanization_pct
+        FROM population AS p1
+        INNER JOIN population AS p2
+            ON p1.municipality_code = p2.municipality_code
+            AND p1.year = p2.year
+        WHERE p1.year = 2024
+            AND p1.geographic_area = 'Cabecera Municipal'
+            AND p2.geographic_area = 'Total'
+        ORDER BY urbanization_pct DESC;
+        """,
+        engine=con
+    )
+    return (urbanization_df,)
+
+
+@app.cell
+def _(municipality_population_df, population_growth_df, urbanization_df):
+    print("Population records:", municipality_population_df.shape[0])
+    print("Population growth records:", population_growth_df.shape[0])
+    print("Urbanization records:", urbanization_df.shape[0])
+    return
+
+
 if __name__ == "__main__":
     app.run()
