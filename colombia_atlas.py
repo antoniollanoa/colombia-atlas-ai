@@ -598,5 +598,98 @@ def _(con, location_quotient_df, mo):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 7. Socioeconomic Indicators
+
+    Analyze poverty, income, inequality, and labor market
+    conditions to understand the socioeconomic environment
+    of potential markets.
+    """)
+    return
+
+
+@app.cell
+def _(con, mo, municipal_poverty):
+    municipal_poverty_df = mo.sql(
+        f"""
+        SELECT
+            municipality_code,
+            year,
+            poverty_total,
+            poverty_urban,
+            poverty_rural
+        FROM municipal_poverty
+        WHERE year = 2018
+        ORDER BY poverty_total;
+        """,
+        engine=con
+    )
+    return (municipal_poverty_df,)
+
+
+@app.cell
+def _(con, department_indicators, departments, mo):
+    department_socioeconomic_df = mo.sql(
+        f"""
+        SELECT
+            s.state_code,
+            d.state_name,
+            s.year,
+            s.income_per_capita,
+            s.monetary_poverty,
+            s.gini,
+            s.participation_rate,
+            s.employment_rate,
+            s.unemployment_rate
+        FROM department_indicators AS s
+        INNER JOIN departments AS d
+            ON s.state_code = d.state_code
+        ORDER BY d.state_name, s.year;
+        """,
+        engine=con
+    )
+    return (department_socioeconomic_df,)
+
+
+@app.cell(hide_code=True)
+def _(con, department_socioeconomic_df, mo):
+    latest_socioeconomic_df = mo.sql(
+        f"""
+        SELECT
+            *
+        FROM department_socioeconomic_df
+        WHERE year = 2025
+        ORDER BY state_name;
+        """,
+        engine=con
+    )
+    return (latest_socioeconomic_df,)
+
+
+@app.cell
+def _(
+    department_socioeconomic_df,
+    latest_socioeconomic_df,
+    municipal_poverty_df,
+):
+    print("Municipal poverty records:",
+          municipal_poverty_df.shape[0])
+
+    print("Departmental socioeconomic records:",
+          department_socioeconomic_df.shape[0])
+
+    print("Latest socioeconomic records:",
+          latest_socioeconomic_df.shape[0])
+
+    print("Missing municipal poverty values:",
+          municipal_poverty_df["poverty_total"].null_count())
+
+    print("Missing unemployment values:",
+          latest_socioeconomic_df["unemployment_rate"].null_count())
+    return
+
+
 if __name__ == "__main__":
     app.run()
