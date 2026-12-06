@@ -1256,6 +1256,788 @@ def _(mai_weights, municipality_profile):
     return
 
 
+@app.cell
+def _(comparison_market_df, enable_comparison):
+    comparison_available = (
+        enable_comparison.value
+        and comparison_market_df.height == 1
+    )
+    return (comparison_available,)
+
+
+@app.cell
+def _(comparison_available, comparison_market_df):
+    if comparison_available:
+        comparison_profile = comparison_market_df.row(
+            0, named=True
+        )
+    else:
+        comparison_profile = {}
+    return (comparison_profile,)
+
+
+@app.cell
+def _(comparison_available, comparison_profile, mo, municipality_profile):
+    if comparison_available:
+        mo.output.replace(
+            mo.md(f"""
+    ## Municipality Comparison
+
+    ### {municipality_profile["municipality_name"]} vs. {comparison_profile["municipality_name"]}
+
+    Compare demographic, economic, industry, and
+    socioeconomic characteristics across two potential markets.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, comparison_profile, mo, municipality_profile):
+    if comparison_available:
+        mo.output.replace(
+            mo.hstack([
+                mo.vstack([
+                    mo.md(f"""
+    #### {municipality_profile["municipality_name"]}
+
+    {municipality_profile["state_name"]}
+
+    *Primary Municipality*
+    """),
+                    mo.stat(
+                        value=f'{municipality_profile["mai_score"]:.2f}',
+                        label="Market Attractiveness",
+                        caption="Out of 100 points",
+                        bordered=True
+                    ),
+                    mo.stat(
+                        value=f'#{municipality_profile["mai_rank"]:,}',
+                        label="National Rank",
+                        bordered=True
+                    )
+                ]),
+                mo.vstack([
+                    mo.md(f"""
+    #### {comparison_profile["municipality_name"]}
+
+    {comparison_profile["state_name"]}
+
+    *Comparison Municipality*
+    """),
+                    mo.stat(
+                        value=f'{comparison_profile["mai_score"]:.2f}',
+                        label="Market Attractiveness",
+                        caption="Out of 100 points",
+                        bordered=True
+                    ),
+                    mo.stat(
+                        value=f'#{comparison_profile["mai_rank"]:,}',
+                        label="National Rank",
+                        bordered=True
+                    )
+                ])
+            ], widths="equal")
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, comparison_profile, mo, municipality_profile):
+    if comparison_available:
+        mai_score_difference = (
+            comparison_profile["mai_score"]
+            - municipality_profile["mai_score"]
+        )
+
+        mo.output.replace(
+            mo.md(f"""
+    **MAI Score Difference:** {mai_score_difference:+.2f} points
+    (comparison municipality minus primary municipality).
+    """)
+        )
+    else:
+        mai_score_difference = None
+        mo.output.replace(mo.md(""))
+    return (mai_score_difference,)
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_municipality,
+    pl,
+    population_growth_df,
+    urbanization_df,
+):
+    if comparison_available:
+        comparison_demographics = population_growth_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        ).row(0, named=True)
+
+        comparison_urbanization = urbanization_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        ).row(0, named=True)
+    else:
+        comparison_demographics = {}
+        comparison_urbanization = {}
+    return comparison_demographics, comparison_urbanization
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    ### Demographic Comparison
+
+    Compare population size, projected growth,
+    and urban concentration across both municipalities.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_demographics,
+    comparison_urbanization,
+    municipality_demographics,
+    municipality_urbanization,
+    pl,
+):
+    if comparison_available:
+        demographic_comparison_df = pl.DataFrame({
+            "Indicator": [
+                "Population (2024)",
+                "Projected Population (2030)",
+                "Population Growth (2024–2030)",
+                "Urbanization Rate (2024)"
+            ],
+            "Primary Municipality": [
+                f'{municipality_demographics["population_2024"]:,}',
+                f'{municipality_demographics["population_2030"]:,}',
+                f'{municipality_demographics["population_growth_pct"]:+.2f}%',
+                f'{municipality_urbanization["urbanization_pct"]:.2f}%'
+            ],
+            "Comparison Municipality": [
+                f'{comparison_demographics["population_2024"]:,}',
+                f'{comparison_demographics["population_2030"]:,}',
+                f'{comparison_demographics["population_growth_pct"]:+.2f}%',
+                f'{comparison_urbanization["urbanization_pct"]:.2f}%'
+            ]
+        })
+    else:
+        demographic_comparison_df = pl.DataFrame()
+    return (demographic_comparison_df,)
+
+
+@app.cell
+def _(comparison_available, demographic_comparison_df, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.ui.table(
+                demographic_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_municipality,
+    economic_growth_df,
+    pl,
+    value_added_per_capita_df,
+):
+    if comparison_available:
+        comparison_economic = value_added_per_capita_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        ).row(0, named=True)
+
+        comparison_economic_growth = economic_growth_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        ).row(0, named=True)
+    else:
+        comparison_economic = {}
+        comparison_economic_growth = {}
+    return comparison_economic, comparison_economic_growth
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    ### Economic Comparison
+
+    Compare economic size, production per inhabitant,
+    and historical economic growth across both municipalities.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_economic,
+    comparison_economic_growth,
+    municipality_economic,
+    municipality_economic_growth,
+    pl,
+):
+    if comparison_available:
+        economic_comparison_df = pl.DataFrame({
+            "Indicator": [
+                "Total Value Added (2024)",
+                "Value Added per Capita (2024)",
+                "Nominal Economic Growth (2019–2024)"
+            ],
+            "Primary Municipality": [
+                f'{municipality_economic["value_added_billion_cop"]:,.2f}B COP',
+                f'{municipality_economic["value_added_per_capita_cop"]:,.0f} COP',
+                f'{municipality_economic_growth["nominal_economic_growth_pct"]:+.2f}%'
+            ],
+            "Comparison Municipality": [
+                f'{comparison_economic["value_added_billion_cop"]:,.2f}B COP',
+                f'{comparison_economic["value_added_per_capita_cop"]:,.0f} COP',
+                f'{comparison_economic_growth["nominal_economic_growth_pct"]:+.2f}%'
+            ]
+        })
+    else:
+        economic_comparison_df = pl.DataFrame()
+    return (economic_comparison_df,)
+
+
+@app.cell
+def _(comparison_available, economic_comparison_df, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.ui.table(
+                economic_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    *2024 value added figures are provisional.
+    Nominal economic growth includes inflation,
+    and value added per capita does not represent personal income.*
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    ### Industry Comparison
+
+    Compare industry presence, density, and relative
+    concentration across both municipalities.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(comparison_available, comparison_profile, municipality_profile, pl):
+    if comparison_available:
+        industry_comparison_df = pl.DataFrame({
+            "Indicator": [
+                "Total Economic Units",
+                "Selected Industry Units",
+                "Industry Density",
+                "Location Quotient"
+            ],
+            "Primary Municipality": [
+                f'{municipality_profile["total_economic_units"]:,}',
+                f'{municipality_profile["industry_economic_units"]:,}',
+                f'{municipality_profile["industry_density"]:.2f}',
+                f'{municipality_profile["location_quotient"]:.2f}'
+            ],
+            "Comparison Municipality": [
+                f'{comparison_profile["total_economic_units"]:,}',
+                f'{comparison_profile["industry_economic_units"]:,}',
+                f'{comparison_profile["industry_density"]:.2f}',
+                f'{comparison_profile["location_quotient"]:.2f}'
+            ]
+        })
+    else:
+        industry_comparison_df = pl.DataFrame()
+    return (industry_comparison_df,)
+
+
+@app.cell
+def _(comparison_available, industry_comparison_df, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.ui.table(
+                industry_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    *Industry density represents observed economic units
+    per 10,000 inhabitants. A Location Quotient above 1
+    indicates higher relative industry concentration than
+    the national average.*
+
+    *Higher industry concentration does not necessarily
+    indicate greater market opportunity or profitability.
+    All figures are based on the available 2024 economic
+    census microdata.*
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_municipality,
+    comparison_profile,
+    latest_socioeconomic_df,
+    municipal_poverty_df,
+    pl,
+):
+    if comparison_available:
+        comparison_socioeconomic = municipal_poverty_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        ).row(0, named=True)
+
+        comparison_department_socioeconomic = latest_socioeconomic_df.filter(
+            pl.col("state_code") == comparison_profile["state_code"]
+        ).to_dicts()
+
+        if comparison_department_socioeconomic:
+            comparison_department_profile = comparison_department_socioeconomic[0]
+        else:
+            comparison_department_profile = {}
+    else:
+        comparison_socioeconomic = {}
+        comparison_department_profile = {}
+    return comparison_department_profile, comparison_socioeconomic
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    ### Socioeconomic Comparison
+
+    Compare living conditions, income, inequality,
+    and labor market characteristics across both markets.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_socioeconomic,
+    municipality_socioeconomic,
+    pl,
+):
+    if comparison_available:
+        municipal_poverty_comparison_df = pl.DataFrame({
+            "Indicator": [
+                "Multidimensional Poverty",
+                "Urban Poverty",
+                "Rural Poverty"
+            ],
+            "Primary Municipality": [
+                format_socioeconomic(
+                    municipality_socioeconomic.get("poverty_total"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    municipality_socioeconomic.get("poverty_urban"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    municipality_socioeconomic.get("poverty_rural"), ".2f", "%"
+                )
+            ],
+            "Comparison Municipality": [
+                format_socioeconomic(
+                    comparison_socioeconomic.get("poverty_total"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    comparison_socioeconomic.get("poverty_urban"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    comparison_socioeconomic.get("poverty_rural"), ".2f", "%"
+                )
+            ]
+        })
+    else:
+        municipal_poverty_comparison_df = pl.DataFrame()
+    return (municipal_poverty_comparison_df,)
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, mo, municipal_poverty_comparison_df):
+    if comparison_available:
+        mo.output.replace(
+            mo.vstack([
+                mo.md("#### Municipal Living Conditions — 2018"),
+                mo.ui.table(
+                    municipal_poverty_comparison_df,
+                    pagination=False,
+                    selection=None,
+                    show_download=False,
+                    show_search=False
+                )
+            ])
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(
+    comparison_available,
+    comparison_department_profile,
+    department_profile,
+    pl,
+):
+    if comparison_available:
+        department_comparison_df = pl.DataFrame({
+            "Indicator": [
+                "Monthly Income per Capita",
+                "Monetary Poverty",
+                "Gini Coefficient",
+                "Labor Participation Rate",
+                "Employment Rate",
+                "Unemployment Rate"
+            ],
+            "Primary Department": [
+                format_socioeconomic(
+                    department_profile.get("income_per_capita"), ",.0f", " COP"
+                ),
+                format_socioeconomic(
+                    department_profile.get("monetary_poverty"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    department_profile.get("gini"), ".3f"
+                ),
+                format_socioeconomic(
+                    department_profile.get("participation_rate"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    department_profile.get("employment_rate"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    department_profile.get("unemployment_rate"), ".2f", "%"
+                )
+            ],
+            "Comparison Department": [
+                format_socioeconomic(
+                    comparison_department_profile.get("income_per_capita"), ",.0f", " COP"
+                ),
+                format_socioeconomic(
+                    comparison_department_profile.get("monetary_poverty"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    comparison_department_profile.get("gini"), ".3f"
+                ),
+                format_socioeconomic(
+                    comparison_department_profile.get("participation_rate"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    comparison_department_profile.get("employment_rate"), ".2f", "%"
+                ),
+                format_socioeconomic(
+                    comparison_department_profile.get("unemployment_rate"), ".2f", "%"
+                )
+            ]
+        })
+    else:
+        department_comparison_df = pl.DataFrame()
+    return (department_comparison_df,)
+
+
+@app.cell(hide_code=True)
+def _(
+    comparison_available,
+    comparison_profile,
+    department_comparison_df,
+    mo,
+    municipality_profile,
+):
+    if comparison_available:
+        mo.output.replace(
+            mo.vstack([
+                mo.md(f"""
+    #### Departmental Socioeconomic Context — 2025
+
+    **{municipality_profile["state_name"]} vs. {comparison_profile["state_name"]}**
+    """),
+                mo.ui.table(
+                    department_comparison_df,
+                    pagination=False,
+                    selection=None,
+                    show_download=False,
+                    show_search=False
+                )
+            ])
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    *Municipal poverty indicators correspond to the 2018 census.
+    Departmental socioeconomic indicators correspond to 2025
+    and provide regional rather than municipality-specific context.*
+
+    *Municipalities within the same department share the same
+    departmental indicators. N/A indicates unavailable data.*
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    ### Market Attractiveness Breakdown
+
+    Understand how each weighted indicator contributes
+    to the Market Attractiveness Index of both municipalities.
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_profile,
+    mai_indicator_labels,
+    mai_weights,
+    municipality_profile,
+    pl,
+):
+    mai_comparison_records = []
+
+    if comparison_available:
+        for _indicator in mai_weights:
+
+            _weight = mai_weights[_indicator]
+
+            _primary_contribution = (
+                municipality_profile[_indicator] * _weight
+            )
+
+            _comparison_contribution = (
+                comparison_profile[_indicator] * _weight
+            )
+
+            mai_comparison_records.append({
+                "Indicator": mai_indicator_labels[_indicator],
+                "Applied Weight (%)": round(_weight * 100, 2),
+                "Primary Municipality": round(_primary_contribution, 2),
+                "Comparison Municipality": round(_comparison_contribution, 2),
+                "Difference": round(
+                    _comparison_contribution - _primary_contribution, 2
+                )
+            })
+
+    mai_contribution_comparison_df = pl.DataFrame(
+        mai_comparison_records
+    )
+    return (mai_contribution_comparison_df,)
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, mai_contribution_comparison_df, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.ui.table(
+                mai_contribution_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(
+    comparison_available,
+    comparison_profile,
+    mai_score_difference,
+    mo,
+    municipality_profile,
+):
+    if comparison_available:
+        mo.output.replace(
+            mo.hstack([
+                mo.stat(
+                    value=f'{municipality_profile["mai_score"]:.2f}',
+                    label=municipality_profile["municipality_name"],
+                    caption="Total MAI Score",
+                    bordered=True
+                ),
+                mo.stat(
+                    value=f'{comparison_profile["mai_score"]:.2f}',
+                    label=comparison_profile["municipality_name"],
+                    caption="Total MAI Score",
+                    bordered=True
+                ),
+                mo.stat(
+                    value=f"{mai_score_difference:+.2f}",
+                    label="MAI Difference",
+                    caption="Comparison minus primary",
+                    bordered=True
+                )
+            ], widths="equal")
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell(hide_code=True)
+def _(comparison_available, mo):
+    if comparison_available:
+        mo.output.replace(
+            mo.md("""
+    *Each contribution is calculated by multiplying
+    the normalized indicator score by its applied weight.*
+
+    *A positive difference indicates that the comparison
+    municipality receives more MAI points from that indicator.
+    A negative difference favors the primary municipality.*
+
+    *Lower multidimensional poverty receives a higher
+    normalized score. Both municipalities are evaluated
+    using the same national normalization and applied weights.*
+
+    *Small differences in totals may occur due to rounding.*
+    """)
+        )
+    else:
+        mo.output.replace(mo.md(""))
+    return
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_profile,
+    mai_score_difference,
+    mai_weights,
+    municipality_profile,
+):
+    if comparison_available:
+        _primary_total = 0
+        _comparison_total = 0
+
+        for _indicator in mai_weights:
+            _primary_total += (
+                municipality_profile[_indicator]
+                * mai_weights[_indicator]
+            )
+
+            _comparison_total += (
+                comparison_profile[_indicator]
+                * mai_weights[_indicator]
+            )
+
+        print("Primary calculated MAI:", round(_primary_total, 2))
+        print("Comparison calculated MAI:", round(_comparison_total, 2))
+
+        print(
+            "Primary validation:",
+            round(_primary_total, 2)
+            == round(municipality_profile["mai_score"], 2)
+        )
+
+        print(
+            "Comparison validation:",
+            round(_comparison_total, 2)
+            == round(comparison_profile["mai_score"], 2)
+        )
+
+        print(
+            "Difference validation:",
+            round(_comparison_total - _primary_total, 2)
+            == round(mai_score_difference, 2)
+        )
+    else:
+        print("Comparison unavailable.")
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
