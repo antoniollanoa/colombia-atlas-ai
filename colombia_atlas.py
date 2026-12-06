@@ -43,20 +43,20 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ## Market Configuration
+def _():
+    # mo.md(r"""
+    # ## Market Configuration
 
-    Define your business objective, select an industry,
-    and explore potential markets across Colombia.
+    # Define your business objective, select an industry,
+    # and explore potential markets across Colombia.
 
-    Customize your analysis based on the economic factors
-    that matter most to your business.
-    """)
+    # Customize your analysis based on the economic factors
+    # that matter most to your business.
+    # """)
     return
 
 
-@app.cell(hide_code=True)
+@app.cell
 def _(mo):
     business_objective = mo.ui.dropdown(
         options=[
@@ -67,8 +67,6 @@ def _(mo):
         value="Start a new business",
         label="Business Objective"
     )
-
-    business_objective
     return (business_objective,)
 
 
@@ -97,8 +95,6 @@ def _(mo, section_options):
         value="F — Construction",
         label="Industry Section"
     )
-
-    industry_section
     return (industry_section,)
 
 
@@ -128,8 +124,6 @@ def _(division_options, mo):
         value=list(division_options.keys())[0],
         label="Industry Division"
     )
-
-    industry_division
     return (industry_division,)
 
 
@@ -161,9 +155,17 @@ def _(group_options, mo):
         value=list(group_options.keys())[0],
         label="Industry Group"
     )
-
-    industry_group
     return (industry_group,)
+
+
+@app.cell
+def _(industry_division, industry_group, industry_section, mo):
+    industry_selection_controls = mo.vstack([
+        industry_section,
+        industry_division,
+        industry_group
+    ])
+    return (industry_selection_controls,)
 
 
 @app.cell
@@ -192,8 +194,6 @@ def _(department_options, mo):
         value="All Departments",
         label="Department"
     )
-
-    selected_department
     return (selected_department,)
 
 
@@ -228,9 +228,16 @@ def _(mo, municipality_options):
         value=list(municipality_options.keys())[0],
         label="Municipality"
     )
-
-    selected_municipality
     return (selected_municipality,)
+
+
+@app.cell
+def _(mo, selected_department, selected_municipality):
+    geographic_selection_controls = mo.hstack([
+        selected_department,
+        selected_municipality
+    ], widths="equal")
+    return (geographic_selection_controls,)
 
 
 @app.cell
@@ -255,25 +262,53 @@ def _(
 
 
 @app.cell
+def _(
+    business_objective,
+    comparison_selection_controls,
+    enable_comparison,
+    geographic_selection_controls,
+    industry_selection_controls,
+    mai_weight_controls,
+    mo,
+):
+    market_configuration = mo.vstack([
+        mo.md("## Market Configuration"),
+        mo.md("Customize your market analysis according to your business priorities."),
+
+        business_objective,
+
+        mo.md("### Industry Selection"),
+        industry_selection_controls,
+
+        mo.md("### Geographic Selection"),
+        geographic_selection_controls,
+
+        enable_comparison,
+        comparison_selection_controls,
+
+        mai_weight_controls
+    ])
+
+    market_configuration
+    return
+
+
+@app.cell
 def _(mo):
     enable_comparison = mo.ui.checkbox(
         value=False,
         label="Compare with another municipality"
     )
-
-    enable_comparison
     return (enable_comparison,)
 
 
 @app.cell
-def _(department_options, enable_comparison, mo):
+def _(department_options, mo):
     comparison_department = mo.ui.dropdown(
         options=department_options,
         value="All Departments",
         label="Comparison Department"
     )
-
-    comparison_department if enable_comparison.value else mo.md("")
     return (comparison_department,)
 
 
@@ -303,17 +338,27 @@ def _(comparison_options, mo):
 
 
 @app.cell
-def _(comparison_municipality, comparison_options, enable_comparison, mo):
+def _(
+    comparison_department,
+    comparison_municipality,
+    comparison_options,
+    enable_comparison,
+    mo,
+):
     if enable_comparison.value:
         if comparison_options:
-            mo.output.replace(comparison_municipality)
+            comparison_selection_controls = mo.hstack([
+                comparison_department,
+                comparison_municipality
+            ], widths="equal")
         else:
-            mo.output.replace(
+            comparison_selection_controls = mo.vstack([
+                comparison_department,
                 mo.md("No other municipalities available in this department.")
-            )
+            ])
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_selection_controls = mo.md("")
+    return (comparison_selection_controls,)
 
 
 @app.cell
@@ -390,15 +435,6 @@ def _(mo):
         start=0, stop=100, step=5, value=15,
         label="Multidimensional Poverty (%)", show_value=True
     )
-
-    mo.vstack([
-        weight_population,
-        weight_growth,
-        weight_economic,
-        weight_density,
-        weight_lq,
-        weight_poverty
-    ])
     return (
         weight_density,
         weight_economic,
@@ -407,6 +443,157 @@ def _(mo):
         weight_population,
         weight_poverty,
     )
+
+
+@app.cell
+def _(
+    comparison_available,
+    comparison_demographic_table,
+    comparison_department_table,
+    comparison_economic_note,
+    comparison_economic_table,
+    comparison_industry_note,
+    comparison_industry_table,
+    comparison_mai_difference_summary,
+    comparison_mai_kpis,
+    comparison_mai_note,
+    comparison_mai_table,
+    comparison_municipal_poverty_table,
+    comparison_overview,
+    comparison_socioeconomic_note,
+    enable_comparison,
+    mo,
+):
+    if comparison_available:
+        comparison_tab_content = mo.vstack([
+            mo.md("## Municipality Comparison"),
+            comparison_overview,
+            comparison_mai_difference_summary,
+
+            mo.md("### Demographic Comparison"),
+            comparison_demographic_table,
+
+            mo.md("### Economic Comparison"),
+            comparison_economic_table,
+            comparison_economic_note,
+
+            mo.md("### Industry Comparison"),
+            comparison_industry_table,
+            comparison_industry_note,
+
+            mo.md("### Socioeconomic Comparison"),
+            comparison_municipal_poverty_table,
+            comparison_department_table,
+            comparison_socioeconomic_note,
+
+            mo.md("### MAI Contribution Comparison"),
+            comparison_mai_table,
+            comparison_mai_kpis,
+            comparison_mai_note
+        ])
+
+    elif enable_comparison.value:
+        comparison_tab_content = mo.callout(
+            mo.md("Select another eligible municipality to compare."),
+            kind="warn"
+        )
+
+    else:
+        comparison_tab_content = mo.callout(
+            mo.md("Enable municipality comparison in Market Configuration to compare two markets."),
+            kind="info"
+        )
+    return (comparison_tab_content,)
+
+
+@app.cell
+def _(mo, municipality_profile):
+    municipality_profile_heading = mo.md(f"""
+    ## Municipality Profile
+
+    # {municipality_profile["municipality_name"]}
+
+    **Department:** {municipality_profile["state_name"]}
+
+    Explore the demographic, economic, industry, and socioeconomic
+    characteristics of this municipality to support informed business decisions.
+    """)
+    return (municipality_profile_heading,)
+
+
+@app.cell
+def _(
+    comparison_tab_content,
+    department_labor_kpis,
+    department_socioeconomic_kpis,
+    market_explorer_kpis,
+    market_indicators_accordion,
+    market_ranking_description,
+    market_ranking_table,
+    mo,
+    municipality_demographic_accordion,
+    municipality_demographic_kpis,
+    municipality_economic_accordion,
+    municipality_economic_kpis,
+    municipality_industry_accordion,
+    municipality_industry_kpis,
+    municipality_lq_interpretation,
+    municipality_mai_accordion,
+    municipality_mai_breakdown_table,
+    municipality_mai_summary,
+    municipality_poverty_kpis,
+    municipality_profile_heading,
+    municipality_profile_kpis,
+    municipality_socioeconomic_accordion,
+    ranking_limit,
+):
+    mo.ui.tabs({
+        "Market Explorer": mo.vstack([
+            mo.md("## Market Explorer"),
+            market_explorer_kpis,
+            mo.md("### Market Attractiveness Rankings"),
+            ranking_limit,
+            market_ranking_description,
+            market_ranking_table,
+            market_indicators_accordion
+        ]),
+
+        "Municipality Profile": mo.vstack([
+            municipality_profile_heading,
+            municipality_profile_kpis,
+
+            mo.md("### Demographic Profile"),
+            municipality_demographic_kpis,
+            municipality_demographic_accordion,
+
+            mo.md("### Economic Profile"),
+            municipality_economic_kpis,
+            municipality_economic_accordion,
+
+            mo.md("### Industry Profile"),
+            municipality_industry_kpis,
+            municipality_lq_interpretation,
+            municipality_industry_accordion,
+
+            mo.md("### Socioeconomic Profile"),
+            mo.md("#### Municipal Living Conditions — 2018"),
+            municipality_poverty_kpis,
+            mo.md("#### Departmental Socioeconomic Context — 2025"),
+            department_socioeconomic_kpis,
+            department_labor_kpis,
+            municipality_socioeconomic_accordion,
+
+            mo.md("### MAI Score Breakdown"),
+            municipality_mai_breakdown_table,
+            municipality_mai_summary,
+            municipality_mai_accordion
+        ]),
+
+        "Comparison": comparison_tab_content,
+
+        "AI Advisor": mo.md("Coming soon")
+    })
+    return
 
 
 @app.cell(hide_code=True)
@@ -426,8 +613,6 @@ def _(
         + weight_lq.value
         + weight_poverty.value
     )
-
-    print("Total selected weight:", total_selected_weight, "%")
     return (total_selected_weight,)
 
 
@@ -447,9 +632,44 @@ def _(mo, total_selected_weight):
             ),
             kind="warn"
         )
+    return (weight_validation,)
 
-    weight_validation
-    return
+
+@app.cell
+def _(
+    mo,
+    total_selected_weight,
+    weight_density,
+    weight_economic,
+    weight_growth,
+    weight_lq,
+    weight_population,
+    weight_poverty,
+    weight_validation,
+):
+    mai_weight_controls = mo.accordion({
+        "Customize MAI Weights": mo.vstack([
+            mo.md("""
+    Adjust the importance of each indicator according to
+    your business priorities. The total weight must equal 100%.
+    """),
+            mo.hstack([
+                weight_population,
+                weight_growth
+            ], widths="equal"),
+            mo.hstack([
+                weight_economic,
+                weight_density
+            ], widths="equal"),
+            mo.hstack([
+                weight_lq,
+                weight_poverty
+            ], widths="equal"),
+            mo.md(f"**Total Selected Weight: {total_selected_weight}%**"),
+            weight_validation
+        ])
+    })
+    return (mai_weight_controls,)
 
 
 @app.cell
@@ -466,21 +686,21 @@ def _(mai_weights, total_mai_weight, total_selected_weight):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ## Market Explorer
+def _():
+    # mo.md(r"""
+    # ## Market Explorer
 
-    Discover and compare business opportunities across Colombian
-    municipalities based on demographic, economic, industry,
-    and socioeconomic indicators.
+    # Discover and compare business opportunities across Colombian
+    # municipalities based on demographic, economic, industry,
+    # and socioeconomic indicators.
 
-    The Market Attractiveness Index (MAI) ranges from 0 to 100.
-    Higher scores indicate greater relative market attractiveness
-    under your selected industry and indicator weights.
+    # The Market Attractiveness Index (MAI) ranges from 0 to 100.
+    # Higher scores indicate greater relative market attractiveness
+    # under your selected industry and indicator weights.
 
-    The index is a market screening tool, not a prediction
-    of business profitability.
-    """)
+    # The index is a market screening tool, not a prediction
+    # of business profitability.
+    # """)
     return
 
 
@@ -515,7 +735,7 @@ def _(
     market_kpi_top_score,
     mo,
 ):
-    mo.hstack([
+    market_explorer_kpis = mo.hstack([
         mo.stat(
             value=f"{market_kpi_municipalities:,}",
             label="Municipalities Analyzed",
@@ -541,20 +761,20 @@ def _(
             bordered=True
         )
     ], widths="equal")
-    return
+    return (market_explorer_kpis,)
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ### Market Attractiveness Rankings
+def _():
+    # mo.md(r"""
+    # ### Market Attractiveness Rankings
 
-    Explore the highest-ranked municipalities within your
-    selected geographic area.
+    # Explore the highest-ranked municipalities within your
+    # selected geographic area.
 
-    Rankings are based on the national Market Attractiveness
-    Index benchmark and your applied indicator weights.
-    """)
+    # Rankings are based on the national Market Attractiveness
+    # Index benchmark and your applied indicator weights.
+    # """)
     return
 
 
@@ -571,18 +791,16 @@ def _(mo):
         label="Municipalities to Display"
     )
 
-    ranking_limit
+    ##ranking_limit
     return (ranking_limit,)
 
 
 @app.cell
 def _(filtered_mai_df, market_ranking_display_df, mo):
-    mo.md(
-        f"Showing **{market_ranking_display_df.height:,}** of "
-        f"**{filtered_mai_df.height:,}** eligible municipalities "
-        "within the selected geographic area."
+    market_ranking_description = mo.md(
+        f"Showing **{market_ranking_display_df.height:,}** of **{filtered_mai_df.height:,}** eligible municipalities within the selected geographic area."
     )
-    return
+    return (market_ranking_description,)
 
 
 @app.cell
@@ -611,14 +829,12 @@ def _(market_ranking_display_df, mo):
         show_download=True,
         show_search=True
     )
-
-    market_ranking_table
-    return
+    return (market_ranking_table,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.accordion({
+    market_indicators_accordion = mo.accordion({
         "Understanding the Indicators": mo.md("""
     - **National Rank:** Municipality position among all eligible Colombian municipalities.
     - **MAI Score:** Relative market attractiveness from 0 to 100.
@@ -633,13 +849,7 @@ def _(mo):
     Zero observed economic units does not necessarily indicate an absence of businesses or an untapped market opportunity.
     """)
     })
-    return
-
-
-@app.cell
-def _(mai_top10_df):
-    mai_top10_df
-    return
+    return (market_indicators_accordion,)
 
 
 @app.cell
@@ -649,24 +859,24 @@ def _(selected_market_df):
 
 
 @app.cell(hide_code=True)
-def _(mo, municipality_profile):
-    mo.md(f"""
-    ## Municipality Profile
+def _():
+    # mo.md(f"""
+    # ## Municipality Profile
 
-    # {municipality_profile["municipality_name"]}
+    # # {municipality_profile["municipality_name"]}
 
-    **Department:** {municipality_profile["state_name"]}
+    # **Department:** {municipality_profile["state_name"]}
 
-    Explore the demographic, economic, industry, and
-    socioeconomic characteristics of this municipality
-    to support informed business decisions.
-    """)
+    # Explore the demographic, economic, industry, and
+    # socioeconomic characteristics of this municipality
+    # to support informed business decisions.
+    # """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mai_ranked_df, mo, municipality_profile):
-    mo.hstack([
+    municipality_profile_kpis = mo.hstack([
         mo.stat(
             value=f'{municipality_profile["mai_score"]:.2f}',
             label="Market Attractiveness",
@@ -692,7 +902,7 @@ def _(mai_ranked_df, mo, municipality_profile):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (municipality_profile_kpis,)
 
 
 @app.cell
@@ -707,20 +917,20 @@ def _(pl, population_growth_df, selected_municipality, urbanization_df):
     return municipality_demographics, municipality_urbanization
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    ### Demographic Profile
+@app.cell(hide_code=True)
+def _():
+    # mo.md("""
+    # ### Demographic Profile
 
-    Understand the size, projected growth, and urban
-    concentration of the selected municipality.
-    """)
+    # Understand the size, projected growth, and urban
+    # concentration of the selected municipality.
+    # """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo, municipality_demographics, municipality_urbanization):
-    mo.hstack([
+    municipality_demographic_kpis = mo.hstack([
         mo.stat(
             value=f'{municipality_demographics["population_2024"]:,}',
             label="Current Population",
@@ -746,12 +956,12 @@ def _(mo, municipality_demographics, municipality_urbanization):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (municipality_demographic_kpis,)
 
 
 @app.cell
 def _(mo):
-    mo.accordion({
+    municipality_demographic_accordion = mo.accordion({
         "Understanding Demographic Indicators": mo.md("""
     - **Population:** Provides an indication of potential market size.
     - **Projected Population:** Estimates the future population of the municipality.
@@ -765,7 +975,7 @@ def _(mo):
     Population projections are estimates, not guaranteed outcomes.
     """)
     })
-    return
+    return (municipality_demographic_accordion,)
 
 
 @app.cell
@@ -785,20 +995,20 @@ def _(
     return municipality_economic, municipality_economic_growth
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    ### Economic Profile
+@app.cell(hide_code=True)
+def _():
+    # mo.md("""
+    # ### Economic Profile
 
-    Understand the economic size, production per inhabitant,
-    and historical economic growth of the selected municipality.
-    """)
+    # Understand the economic size, production per inhabitant,
+    # and historical economic growth of the selected municipality.
+    # """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo, municipality_economic, municipality_economic_growth):
-    mo.hstack([
+    municipality_economic_kpis = mo.hstack([
         mo.stat(
             value=f'${municipality_economic["value_added_billion_cop"]:,.2f}B',
             label="Total Value Added",
@@ -818,12 +1028,12 @@ def _(mo, municipality_economic, municipality_economic_growth):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (municipality_economic_kpis,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.accordion({
+    municipality_economic_accordion = mo.accordion({
         "Understanding Economic Indicators": mo.md("""
     - **Total Value Added:** Measures the economic production generated within the municipality.
     - **Value Added per Capita:** Measures economic production relative to the municipality's population.
@@ -841,23 +1051,23 @@ def _(mo):
     The 2024 value added figures are provisional.
     """)
     })
-    return
+    return (municipality_economic_accordion,)
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    ### Industry Profile
+@app.cell(hide_code=True)
+def _():
+    # mo.md("""
+    # ### Industry Profile
 
-    Understand the presence, density, and relative concentration
-    of the selected industry within the municipality.
-    """)
+    # Understand the presence, density, and relative concentration
+    # of the selected industry within the municipality.
+    # """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo, municipality_profile):
-    mo.hstack([
+    municipality_industry_kpis = mo.hstack([
         mo.stat(
             value=f'{municipality_profile["total_economic_units"]:,}',
             label="Total Economic Units",
@@ -883,7 +1093,7 @@ def _(mo, municipality_profile):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (municipality_industry_kpis,)
 
 
 @app.cell(hide_code=True)
@@ -908,16 +1118,16 @@ def _(mo, municipality_profile):
             "equal to the national average."
         )
 
-    mo.callout(
+    municipality_lq_interpretation = mo.callout(
         mo.md(f"**Industry Concentration:** {industry_interpretation}"),
         kind="info"
     )
-    return
+    return (municipality_lq_interpretation,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.accordion({
+    municipality_industry_accordion = mo.accordion({
         "Understanding Industry Indicators": mo.md("""
     - **Total Economic Units:** All economic units observed in the municipality.
     - **Selected Industry Units:** Economic units belonging to the selected CIIU group.
@@ -939,7 +1149,7 @@ def _(mo):
     census microdata.
     """)
     })
-    return
+    return (municipality_industry_accordion,)
 
 
 @app.cell
@@ -961,30 +1171,30 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md("""
-    ### Socioeconomic Profile
+def _():
+    # mo.md("""
+    # ### Socioeconomic Profile
 
-    Understand living conditions, income, inequality,
-    and labor market characteristics relevant to
-    the selected municipality.
-    """)
+    # Understand living conditions, income, inequality,
+    # and labor market characteristics relevant to
+    # the selected municipality.
+    # """)
     return
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    #### Municipal Living Conditions
+@app.cell(hide_code=True)
+def _():
+    # mo.md("""
+    # #### Municipal Living Conditions
 
-    Multidimensional poverty indicators — 2018 census.
-    """)
+    # Multidimensional poverty indicators — 2018 census.
+    # """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo, municipality_socioeconomic):
-    mo.hstack([
+    municipality_poverty_kpis = mo.hstack([
         mo.stat(
             value=f'{municipality_socioeconomic["poverty_total"]:.2f}%',
             label="Multidimensional Poverty",
@@ -1012,19 +1222,19 @@ def _(mo, municipality_socioeconomic):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (municipality_poverty_kpis,)
 
 
-@app.cell
-def _(mo, municipality_profile):
-    mo.md(f"""
-    #### Departmental Socioeconomic Context
+@app.cell(hide_code=True)
+def _():
+    # mo.md(f"""
+    # #### Departmental Socioeconomic Context
 
-    **{municipality_profile["state_name"]} — 2025**
+    # **{municipality_profile["state_name"]} — 2025**
 
-    These indicators describe the department as a whole,
-    not the selected municipality individually.
-    """)
+    # These indicators describe the department as a whole,
+    # not the selected municipality individually.
+    # """)
     return
 
 
@@ -1047,7 +1257,7 @@ def _(department_socioeconomic):
 
 @app.cell(hide_code=True)
 def _(department_profile, mo):
-    mo.hstack([
+    department_socioeconomic_kpis = mo.hstack([
         mo.stat(
             value=format_socioeconomic(
                 department_profile.get("income_per_capita"),
@@ -1078,12 +1288,12 @@ def _(department_profile, mo):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (department_socioeconomic_kpis,)
 
 
 @app.cell(hide_code=True)
 def _(department_profile, mo):
-    mo.hstack([
+    department_labor_kpis = mo.hstack([
         mo.stat(
             value=format_socioeconomic(
                 department_profile.get("participation_rate"),
@@ -1115,12 +1325,12 @@ def _(department_profile, mo):
             bordered=True
         )
     ], widths="equal")
-    return
+    return (department_labor_kpis,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.accordion({
+    municipality_socioeconomic_accordion = mo.accordion({
         "Understanding Socioeconomic Indicators": mo.md("""
     - **Multidimensional Poverty:** Measures deprivation across multiple living conditions.
     - **Monetary Poverty:** Measures the percentage of people living below the monetary poverty line.
@@ -1141,18 +1351,18 @@ def _(mo):
     N/A indicates that data is unavailable in our database.
     """)
     })
-    return
+    return (municipality_socioeconomic_accordion,)
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    ### Market Attractiveness Score Breakdown
+@app.cell(hide_code=True)
+def _():
+    # mo.md("""
+    # ### Market Attractiveness Score Breakdown
 
-    Understand how each economic indicator contributes
-    to the municipality's overall Market Attractiveness
-    Index under the applied weights.
-    """)
+    # Understand how each economic indicator contributes
+    # to the municipality's overall Market Attractiveness
+    # Index under the applied weights.
+    # """)
     return
 
 
@@ -1190,29 +1400,29 @@ def _(mai_indicator_labels, mai_weights, mo, municipality_profile, pl):
         municipality_mai_breakdown
     )
 
-    mo.ui.table(
+    municipality_mai_breakdown_table = mo.ui.table(
         municipality_mai_breakdown_df,
         pagination=False,
         selection=None,
         show_download=False,
         show_search=False
     )
-    return
+    return (municipality_mai_breakdown_table,)
 
 
-@app.cell(hide_code=True)
+@app.cell
 def _(mo, municipality_profile):
-    mo.md(f"""
+    municipality_mai_summary = mo.md(f"""
     **Total Market Attractiveness Score: {municipality_profile["mai_score"]:.2f} / 100**
 
     *Individual contributions are rounded to two decimal places.*
     """)
-    return
+    return (municipality_mai_summary,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.accordion({
+    municipality_mai_accordion = mo.accordion({
         "Understanding the MAI Calculation": mo.md("""
     - **Normalized Score:** Each indicator is converted to a scale from 0 to 100 using national minimum and maximum values for eligible municipalities.
     - **Applied Weight:** The relative importance assigned to each indicator.
@@ -1230,7 +1440,7 @@ def _(mo):
     industries or weight configurations.
     """)
     })
-    return
+    return (municipality_mai_accordion,)
 
 
 @app.cell
@@ -1277,73 +1487,71 @@ def _(comparison_available, comparison_market_df):
 
 
 @app.cell
-def _(comparison_available, comparison_profile, mo, municipality_profile):
-    if comparison_available:
-        mo.output.replace(
-            mo.md(f"""
+def _():
+    ##if comparison_available:
+      ##  mo.output.replace(
+        ##    mo.md(f"""
     ## Municipality Comparison
 
     ### {municipality_profile["municipality_name"]} vs. {comparison_profile["municipality_name"]}
 
-    Compare demographic, economic, industry, and
-    socioeconomic characteristics across two potential markets.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Compare demographic, economic, industry, and
+    ##socioeconomic characteristics across two potential markets.
+    ##""")
+      ##  )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
 @app.cell(hide_code=True)
 def _(comparison_available, comparison_profile, mo, municipality_profile):
     if comparison_available:
-        mo.output.replace(
-            mo.hstack([
-                mo.vstack([
-                    mo.md(f"""
+        comparison_overview = mo.hstack([
+            mo.vstack([
+                mo.md(f"""
     #### {municipality_profile["municipality_name"]}
 
     {municipality_profile["state_name"]}
 
     *Primary Municipality*
     """),
-                    mo.stat(
-                        value=f'{municipality_profile["mai_score"]:.2f}',
-                        label="Market Attractiveness",
-                        caption="Out of 100 points",
-                        bordered=True
-                    ),
-                    mo.stat(
-                        value=f'#{municipality_profile["mai_rank"]:,}',
-                        label="National Rank",
-                        bordered=True
-                    )
-                ]),
-                mo.vstack([
-                    mo.md(f"""
+                mo.stat(
+                    value=f'{municipality_profile["mai_score"]:.2f}',
+                    label="Market Attractiveness",
+                    caption="Out of 100 points",
+                    bordered=True
+                ),
+                mo.stat(
+                    value=f'#{municipality_profile["mai_rank"]:,}',
+                    label="National Rank",
+                    bordered=True
+                )
+            ]),
+            mo.vstack([
+                mo.md(f"""
     #### {comparison_profile["municipality_name"]}
 
     {comparison_profile["state_name"]}
 
     *Comparison Municipality*
     """),
-                    mo.stat(
-                        value=f'{comparison_profile["mai_score"]:.2f}',
-                        label="Market Attractiveness",
-                        caption="Out of 100 points",
-                        bordered=True
-                    ),
-                    mo.stat(
-                        value=f'#{comparison_profile["mai_rank"]:,}',
-                        label="National Rank",
-                        bordered=True
-                    )
-                ])
-            ], widths="equal")
-        )
+                mo.stat(
+                    value=f'{comparison_profile["mai_score"]:.2f}',
+                    label="Market Attractiveness",
+                    caption="Out of 100 points",
+                    bordered=True
+                ),
+                mo.stat(
+                    value=f'#{comparison_profile["mai_rank"]:,}',
+                    label="National Rank",
+                    bordered=True
+                )
+            ])
+        ], widths="equal")
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_overview = mo.md("")
+    return (comparison_overview,)
 
 
 @app.cell(hide_code=True)
@@ -1354,16 +1562,14 @@ def _(comparison_available, comparison_profile, mo, municipality_profile):
             - municipality_profile["mai_score"]
         )
 
-        mo.output.replace(
-            mo.md(f"""
+        comparison_mai_difference_summary = mo.md(f"""
     **MAI Score Difference:** {mai_score_difference:+.2f} points
     (comparison municipality minus primary municipality).
     """)
-        )
     else:
         mai_score_difference = None
-        mo.output.replace(mo.md(""))
-    return (mai_score_difference,)
+        comparison_mai_difference_summary = mo.md("")
+    return comparison_mai_difference_summary, mai_score_difference
 
 
 @app.cell
@@ -1389,18 +1595,18 @@ def _(
 
 
 @app.cell
-def _(comparison_available, mo):
-    if comparison_available:
-        mo.output.replace(
-            mo.md("""
+def _():
+    ##if comparison_available:
+      ##  mo.output.replace(
+        ##    mo.md("""
     ### Demographic Comparison
 
-    Compare population size, projected growth,
-    and urban concentration across both municipalities.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Compare population size, projected growth,
+    ##and urban concentration across both municipalities.
+    ##""")
+      ##  )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
@@ -1442,18 +1648,16 @@ def _(
 @app.cell
 def _(comparison_available, demographic_comparison_df, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.ui.table(
-                demographic_comparison_df,
-                pagination=False,
-                selection=None,
-                show_download=False,
-                show_search=False
-            )
+        comparison_demographic_table = mo.ui.table(
+            demographic_comparison_df,
+            pagination=False,
+            selection=None,
+            show_download=False,
+            show_search=False
         )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_demographic_table = mo.md("")
+    return (comparison_demographic_table,)
 
 
 @app.cell
@@ -1479,18 +1683,18 @@ def _(
 
 
 @app.cell
-def _(comparison_available, mo):
-    if comparison_available:
-        mo.output.replace(
-            mo.md("""
+def _():
+    ##if comparison_available:
+      ##  mo.output.replace(
+        ##    mo.md("""
     ### Economic Comparison
 
-    Compare economic size, production per inhabitant,
-    and historical economic growth across both municipalities.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Compare economic size, production per inhabitant,
+    ##and historical economic growth across both municipalities.
+    ##""")
+      ##  )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
@@ -1529,48 +1733,44 @@ def _(
 @app.cell
 def _(comparison_available, economic_comparison_df, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.ui.table(
-                economic_comparison_df,
-                pagination=False,
-                selection=None,
-                show_download=False,
-                show_search=False
-            )
+        comparison_economic_table = mo.ui.table(
+            economic_comparison_df,
+            pagination=False,
+            selection=None,
+            show_download=False,
+            show_search=False
         )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_economic_table = mo.md("")
+    return (comparison_economic_table,)
 
 
 @app.cell
 def _(comparison_available, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.md("""
+        comparison_economic_note = mo.md("""
     *2024 value added figures are provisional.
     Nominal economic growth includes inflation,
     and value added per capita does not represent personal income.*
     """)
-        )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_economic_note = mo.md("")
+    return (comparison_economic_note,)
 
 
 @app.cell
-def _(comparison_available, mo):
-    if comparison_available:
-        mo.output.replace(
-            mo.md("""
+def _():
+    ##if comparison_available:
+      ##  mo.output.replace(
+        ##    mo.md("""
     ### Industry Comparison
 
-    Compare industry presence, density, and relative
-    concentration across both municipalities.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Compare industry presence, density, and relative
+    ##concentration across both municipalities.
+    ##""")
+      ##  )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
@@ -1605,25 +1805,22 @@ def _(comparison_available, comparison_profile, municipality_profile, pl):
 @app.cell
 def _(comparison_available, industry_comparison_df, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.ui.table(
-                industry_comparison_df,
-                pagination=False,
-                selection=None,
-                show_download=False,
-                show_search=False
-            )
+        comparison_industry_table = mo.ui.table(
+            industry_comparison_df,
+            pagination=False,
+            selection=None,
+            show_download=False,
+            show_search=False
         )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_industry_table = mo.md("")
+    return (comparison_industry_table,)
 
 
 @app.cell(hide_code=True)
 def _(comparison_available, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.md("""
+        comparison_industry_note = mo.md("""
     *Industry density represents observed economic units
     per 10,000 inhabitants. A Location Quotient above 1
     indicates higher relative industry concentration than
@@ -1634,10 +1831,9 @@ def _(comparison_available, mo):
     All figures are based on the available 2024 economic
     census microdata.*
     """)
-        )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_industry_note = mo.md("")
+    return (comparison_industry_note,)
 
 
 @app.cell
@@ -1669,18 +1865,18 @@ def _(
 
 
 @app.cell
-def _(comparison_available, mo):
-    if comparison_available:
-        mo.output.replace(
-            mo.md("""
+def _():
+    ##if comparison_available:
+      ##  mo.output.replace(
+        ##    mo.md("""
     ### Socioeconomic Comparison
 
-    Compare living conditions, income, inequality,
-    and labor market characteristics across both markets.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Compare living conditions, income, inequality,
+    ##and labor market characteristics across both markets.
+    ##""")
+    ##    )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
@@ -1729,21 +1925,19 @@ def _(
 @app.cell(hide_code=True)
 def _(comparison_available, mo, municipal_poverty_comparison_df):
     if comparison_available:
-        mo.output.replace(
-            mo.vstack([
-                mo.md("#### Municipal Living Conditions — 2018"),
-                mo.ui.table(
-                    municipal_poverty_comparison_df,
-                    pagination=False,
-                    selection=None,
-                    show_download=False,
-                    show_search=False
-                )
-            ])
-        )
+        comparison_municipal_poverty_table = mo.vstack([
+            mo.md("#### Municipal Living Conditions — 2018"),
+            mo.ui.table(
+                municipal_poverty_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        ])
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_municipal_poverty_table = mo.md("")
+    return (comparison_municipal_poverty_table,)
 
 
 @app.cell(hide_code=True)
@@ -1818,32 +2012,29 @@ def _(
     municipality_profile,
 ):
     if comparison_available:
-        mo.output.replace(
-            mo.vstack([
-                mo.md(f"""
+        comparison_department_table = mo.vstack([
+            mo.md(f"""
     #### Departmental Socioeconomic Context — 2025
 
     **{municipality_profile["state_name"]} vs. {comparison_profile["state_name"]}**
     """),
-                mo.ui.table(
-                    department_comparison_df,
-                    pagination=False,
-                    selection=None,
-                    show_download=False,
-                    show_search=False
-                )
-            ])
-        )
+            mo.ui.table(
+                department_comparison_df,
+                pagination=False,
+                selection=None,
+                show_download=False,
+                show_search=False
+            )
+        ])
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_department_table = mo.md("")
+    return (comparison_department_table,)
 
 
 @app.cell(hide_code=True)
 def _(comparison_available, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.md("""
+        comparison_socioeconomic_note = mo.md("""
     *Municipal poverty indicators correspond to the 2018 census.
     Departmental socioeconomic indicators correspond to 2025
     and provide regional rather than municipality-specific context.*
@@ -1851,25 +2042,24 @@ def _(comparison_available, mo):
     *Municipalities within the same department share the same
     departmental indicators. N/A indicates unavailable data.*
     """)
-        )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_socioeconomic_note = mo.md("")
+    return (comparison_socioeconomic_note,)
 
 
 @app.cell
-def _(comparison_available, mo):
-    if comparison_available:
-        mo.output.replace(
-            mo.md("""
+def _():
+    ##if comparison_available:
+        ##mo.output.replace(
+          ##  mo.md("""
     ### Market Attractiveness Breakdown
 
-    Understand how each weighted indicator contributes
-    to the Market Attractiveness Index of both municipalities.
-    """)
-        )
-    else:
-        mo.output.replace(mo.md(""))
+    ##Understand how each weighted indicator contributes
+    ##to the Market Attractiveness Index of both municipalities.
+    ##""")
+      ##  )
+    ##else:
+      ##  mo.output.replace(mo.md(""))
     return
 
 
@@ -1916,18 +2106,16 @@ def _(
 @app.cell(hide_code=True)
 def _(comparison_available, mai_contribution_comparison_df, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.ui.table(
-                mai_contribution_comparison_df,
-                pagination=False,
-                selection=None,
-                show_download=False,
-                show_search=False
-            )
+        comparison_mai_table = mo.ui.table(
+            mai_contribution_comparison_df,
+            pagination=False,
+            selection=None,
+            show_download=False,
+            show_search=False
         )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_mai_table = mo.md("")
+    return (comparison_mai_table,)
 
 
 @app.cell(hide_code=True)
@@ -1939,38 +2127,35 @@ def _(
     municipality_profile,
 ):
     if comparison_available:
-        mo.output.replace(
-            mo.hstack([
-                mo.stat(
-                    value=f'{municipality_profile["mai_score"]:.2f}',
-                    label=municipality_profile["municipality_name"],
-                    caption="Total MAI Score",
-                    bordered=True
-                ),
-                mo.stat(
-                    value=f'{comparison_profile["mai_score"]:.2f}',
-                    label=comparison_profile["municipality_name"],
-                    caption="Total MAI Score",
-                    bordered=True
-                ),
-                mo.stat(
-                    value=f"{mai_score_difference:+.2f}",
-                    label="MAI Difference",
-                    caption="Comparison minus primary",
-                    bordered=True
-                )
-            ], widths="equal")
-        )
+        comparison_mai_kpis = mo.hstack([
+            mo.stat(
+                value=f'{municipality_profile["mai_score"]:.2f}',
+                label=municipality_profile["municipality_name"],
+                caption="Total MAI Score",
+                bordered=True
+            ),
+            mo.stat(
+                value=f'{comparison_profile["mai_score"]:.2f}',
+                label=comparison_profile["municipality_name"],
+                caption="Total MAI Score",
+                bordered=True
+            ),
+            mo.stat(
+                value=f"{mai_score_difference:+.2f}",
+                label="MAI Difference",
+                caption="Comparison minus primary",
+                bordered=True
+            )
+        ], widths="equal")
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_mai_kpis = mo.md("")
+    return (comparison_mai_kpis,)
 
 
 @app.cell(hide_code=True)
 def _(comparison_available, mo):
     if comparison_available:
-        mo.output.replace(
-            mo.md("""
+        comparison_mai_note = mo.md("""
     *Each contribution is calculated by multiplying
     the normalized indicator score by its applied weight.*
 
@@ -1984,10 +2169,9 @@ def _(comparison_available, mo):
 
     *Small differences in totals may occur due to rounding.*
     """)
-        )
     else:
-        mo.output.replace(mo.md(""))
-    return
+        comparison_mai_note = mo.md("")
+    return (comparison_mai_note,)
 
 
 @app.cell
@@ -2038,14 +2222,6 @@ def _(
     return
 
 
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    *------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------*
-    """)
-    return
-
-
 @app.cell
 def _():
     import duckdb
@@ -2070,19 +2246,20 @@ def _(con, mo):
         f"""
         SHOW TABLES;
         """,
+        output=False,
         engine=con
     )
     return
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 1. Geographic Data
 
-    Retrieve Colombian departments and municipalities to support
-    geographic selection and market analysis.
-    """)
+    ##Retrieve Colombian departments and municipalities to support
+    ##geographic selection and market analysis.
+    ##""")
     return
 
 
@@ -2096,6 +2273,7 @@ def _(con, departments, mo):
         FROM departments
         ORDER BY state_name;
         """,
+        output=False,
         engine=con
     )
     return (departments_df,)
@@ -2117,12 +2295,13 @@ def _(con, departments, mo, municipalities):
             d.state_name,
             m.municipality_name;
         """,
+        output=False,
         engine=con
     )
     return (municipalities_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(departments_df, municipalities_df):
     print("Departments:", departments_df.shape[0])
     print("Municipalities:", municipalities_df.shape[0])
@@ -2130,13 +2309,13 @@ def _(departments_df, municipalities_df):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 2. Industry Classification
 
-    Retrieve the CIIU industry hierarchy to support industry
-    selection and economic activity analysis.
-    """)
+    ##Retrieve the CIIU industry hierarchy to support industry
+    ##selection and economic activity analysis.
+    ##""")
     return
 
 
@@ -2151,6 +2330,7 @@ def _(con, industries, mo):
         WHERE ciiu_section != 'UNKNOWN'
         ORDER BY ciiu_section;
         """,
+        output=False,
         engine=con
     )
     return (industry_sections_df,)
@@ -2168,6 +2348,7 @@ def _(con, industries, mo):
         WHERE ciiu_section != 'UNKNOWN'
         ORDER BY ciiu_division;
         """,
+        output=False,
         engine=con
     )
     return (industry_divisions_df,)
@@ -2186,12 +2367,13 @@ def _(con, industries, mo):
         WHERE ciiu_section != 'UNKNOWN'
         ORDER BY ciiu_group;
         """,
+        output=False,
         engine=con
     )
     return (industry_groups_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(industry_divisions_df, industry_groups_df, industry_sections_df):
     print("Industry sections:", industry_sections_df.shape[0])
     print("Industry divisions:", industry_divisions_df.shape[0])
@@ -2227,12 +2409,13 @@ def _(business_statistics, con, industries, mo):
             i.ciiu_division,
             i.ciiu_group;
         """,
+        output=False,
         engine=con
     )
     return (available_industries_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(available_industries_df):
     print("Available sections:",
           available_industries_df["ciiu_section"].n_unique())
@@ -2252,13 +2435,13 @@ def _(available_industries_df):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 3. Demographic Indicators
 
-    Analyze municipality population, projected population growth,
-    and urbanization to understand potential market size.
-    """)
+    ##Analyze municipality population, projected population growth,
+    ##and urbanization to understand potential market size.
+    ##""")
     return
 
 
@@ -2274,6 +2457,7 @@ def _(con, mo, population):
         WHERE geographic_area = 'Total'
         ORDER BY municipality_code, year;
         """,
+        output=False,
         engine=con
     )
     return (municipality_population_df,)
@@ -2301,6 +2485,7 @@ def _(con, mo, population):
             AND p2.geographic_area = 'Total'
         ORDER BY population_growth_pct DESC;
         """,
+        output=False,
         engine=con
     )
     return (population_growth_df,)
@@ -2328,12 +2513,13 @@ def _(con, mo, population):
             AND p2.geographic_area = 'Total'
         ORDER BY urbanization_pct DESC;
         """,
+        output=False,
         engine=con
     )
     return (urbanization_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(municipality_population_df, population_growth_df, urbanization_df):
     print("Population records:", municipality_population_df.shape[0])
     print("Population growth records:", population_growth_df.shape[0])
@@ -2342,13 +2528,13 @@ def _(municipality_population_df, population_growth_df, urbanization_df):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 4. Economic Indicators
 
-    Analyze municipal economic output, value added per capita,
-    and historical economic performance.
-    """)
+    ##Analyze municipal economic output, value added per capita,
+    ##and historical economic performance.
+    ##""")
     return
 
 
@@ -2363,6 +2549,7 @@ def _(con, mo, value_added):
         FROM value_added
         ORDER BY municipality_code, year;
         """,
+        output=False,
         engine=con
     )
     return (value_added_df,)
@@ -2390,6 +2577,7 @@ def _(con, mo, population, value_added):
             AND p.geographic_area = 'Total'
         ORDER BY value_added_per_capita_cop DESC;
         """,
+        output=False,
         engine=con
     )
     return (value_added_per_capita_df,)
@@ -2416,12 +2604,13 @@ def _(con, mo, value_added):
             AND v2.year = 2024
         ORDER BY nominal_economic_growth_pct DESC;
         """,
+        output=False,
         engine=con
     )
     return (economic_growth_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(economic_growth_df, value_added_df, value_added_per_capita_df):
     print("Historical value added records:", value_added_df.shape[0])
     print("Value added per capita records:", value_added_per_capita_df.shape[0])
@@ -2430,13 +2619,13 @@ def _(economic_growth_df, value_added_df, value_added_per_capita_df):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 5. Business Statistics
 
-    Analyze the distribution, concentration, and density of
-    economic units across Colombian municipalities and industries.
-    """)
+    ##Analyze the distribution, concentration, and density of
+    ##economic units across Colombian municipalities and industries.
+    ##""")
     return
 
 
@@ -2451,6 +2640,7 @@ def _(business_statistics, con, mo):
         GROUP BY municipality_code
         ORDER BY total_economic_units DESC;
         """,
+        output=False,
         engine=con
     )
     return (municipality_business_df,)
@@ -2472,6 +2662,7 @@ def _(business_statistics, con, industries, mo):
             i.group_name_en
         ORDER BY national_economic_units DESC;
         """,
+        output=False,
         engine=con
     )
     return (national_industry_df,)
@@ -2493,6 +2684,7 @@ def _(business_statistics, con, industries, mo):
             b.municipality_code,
             b.economic_units DESC;
         """,
+        output=False,
         engine=con
     )
     return (municipality_industry_df,)
@@ -2519,12 +2711,13 @@ def _(business_statistics, con, mo, population):
             AND p.geographic_area = 'Total'
         ORDER BY industry_density DESC;
         """,
+        output=False,
         engine=con
     )
     return (industry_density_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(
     industry_density_df,
     municipality_business_df,
@@ -2545,13 +2738,13 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 6. Location Quotient
 
-    Measure the relative specialization of municipalities
-    in specific industries compared with the national economy.
-    """)
+    ##Measure the relative specialization of municipalities
+    ##in specific industries compared with the national economy.
+    ##""")
     return
 
 
@@ -2602,27 +2795,10 @@ def _(business_statistics, con, mo):
         CROSS JOIN national_total AS n
         ORDER BY location_quotient DESC;
         """,
+        output=False,
         engine=con
     )
     return (location_quotient_df,)
-
-
-@app.cell
-def _(location_quotient_df):
-    print("Location quotient records:", location_quotient_df.shape[0])
-
-    print("Missing LQ values:",
-          location_quotient_df["location_quotient"].null_count())
-
-    print("Minimum LQ:",
-          location_quotient_df["location_quotient"].min())
-
-    print("Maximum LQ:",
-          location_quotient_df["location_quotient"].max())
-
-    print("Total economic units:",
-          location_quotient_df["economic_units"].sum())
-    return
 
 
 @app.cell(hide_code=True)
@@ -2648,6 +2824,7 @@ def _(con, departments, industries, location_quotient_df, mo, municipalities):
         ORDER BY l.location_quotient DESC
         LIMIT 10;
         """,
+        output=False,
         engine=con
     )
     return
@@ -2667,24 +2844,43 @@ def _(con, location_quotient_df, mo):
             MAX(location_quotient) AS maximum
         FROM location_quotient_df;
         """,
+        output=False,
         engine=con
     )
     return
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ## 7. Socioeconomic Indicators
+def _(location_quotient_df):
+    print("Location quotient records:", location_quotient_df.shape[0])
 
-    Analyze poverty, income, inequality, and labor market
-    conditions to understand the socioeconomic environment
-    of potential markets.
-    """)
+    print("Missing LQ values:",
+          location_quotient_df["location_quotient"].null_count())
+
+    print("Minimum LQ:",
+          location_quotient_df["location_quotient"].min())
+
+    print("Maximum LQ:",
+          location_quotient_df["location_quotient"].max())
+
+    print("Total economic units:",
+          location_quotient_df["economic_units"].sum())
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
+def _():
+    ##mo.md(r"""
+    ## 7. Socioeconomic Indicators
+
+    ##Analyze poverty, income, inequality, and labor market
+    ##conditions to understand the socioeconomic environment
+    ##of potential markets.
+    ##""")
+    return
+
+
+@app.cell(hide_code=True)
 def _(con, mo, municipal_poverty):
     municipal_poverty_df = mo.sql(
         f"""
@@ -2698,12 +2894,13 @@ def _(con, mo, municipal_poverty):
         WHERE year = 2018
         ORDER BY poverty_total;
         """,
+        output=False,
         engine=con
     )
     return (municipal_poverty_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(con, department_indicators, departments, mo):
     department_socioeconomic_df = mo.sql(
         f"""
@@ -2722,6 +2919,7 @@ def _(con, department_indicators, departments, mo):
             ON s.state_code = d.state_code
         ORDER BY d.state_name, s.year;
         """,
+        output=False,
         engine=con
     )
     return (department_socioeconomic_df,)
@@ -2737,12 +2935,13 @@ def _(con, department_socioeconomic_df, mo):
         WHERE year = 2025
         ORDER BY state_name;
         """,
+        output=False,
         engine=con
     )
     return (latest_socioeconomic_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(
     department_socioeconomic_df,
     latest_socioeconomic_df,
@@ -2766,18 +2965,18 @@ def _(
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 8. Market Attractiveness Index (MAI)
 
-    Combine demographic, economic, industry, and socioeconomic
-    indicators into a weighted score from 0 to 100 to compare
-    potential business markets across Colombia.
-    """)
+    ##Combine demographic, economic, industry, and socioeconomic
+    ##indicators into a weighted score from 0 to 100 to compare
+    ##potential business markets across Colombia.
+    ##""")
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(
     con,
     mo,
@@ -2810,12 +3009,13 @@ def _(
             ON m.municipality_code = b.municipality_code
         ORDER BY m.municipality_name;
         """,
+        output=False,
         engine=con
     )
     return (municipal_indicators_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(municipal_indicators_df):
     print("Municipal indicator records:",
           municipal_indicators_df.shape[0])
@@ -2828,7 +3028,7 @@ def _(municipal_indicators_df):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(municipal_indicators_df):
     print(municipal_indicators_df.null_count().sum_horizontal().item())
     return
@@ -2869,12 +3069,13 @@ def _(
             AND l.ciiu_group = '{selected_ciiu_group}'
         ORDER BY m.municipality_name;
         """,
+        output=False,
         engine=con
     )
     return (mai_indicators_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_indicators_df, pl):
     print("MAI indicator records:", mai_indicators_df.shape[0])
 
@@ -2910,7 +3111,7 @@ def normalize_indicator(value, minimum, maximum):
     return score
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _():
     print("Minimum:", normalize_indicator(10000, 10000, 100000))
 
@@ -2922,7 +3123,7 @@ def _():
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_indicators_df, pl):
     mai_columns = [
         "population_2024",
@@ -2954,12 +3155,10 @@ def _(mai_indicators_df, pl):
         normalized_mai_df = normalized_mai_df.with_columns(
             pl.Series(indicator + "_score", scores)
         )
-
-    normalized_mai_df
     return mai_columns, normalized_mai_df
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_columns, normalized_mai_df):
     print("Normalized records:", normalized_mai_df.height)
     print("Total columns:", normalized_mai_df.width)
@@ -3016,7 +3215,7 @@ def _(
     return mai_weights, total_mai_weight
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(total_mai_weight):
     print("Total weight:", round(total_mai_weight, 4))
     print("Total percentage:", round(total_mai_weight * 100, 2))
@@ -3053,7 +3252,7 @@ def _(mai_weights):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_weights, normalized_mai_df, pl):
     mai_scores = []
 
@@ -3066,12 +3265,10 @@ def _(mai_weights, normalized_mai_df, pl):
     mai_results_df = normalized_mai_df.with_columns(
         pl.Series("mai_score", mai_scores)
     )
-
-    mai_results_df
     return (mai_results_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_results_df):
     mai_ranked_df = (
         mai_results_df
@@ -3081,8 +3278,6 @@ def _(mai_results_df):
         )
         .with_row_index("mai_rank", offset=1)
     )
-
-    mai_ranked_df
     return (mai_ranked_df,)
 
 
@@ -3097,7 +3292,7 @@ def _(mai_ranked_df, pl, selected_department):
     return (filtered_mai_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(filtered_mai_df, pl):
     filtered_top10_df = filtered_mai_df.select(
         "mai_rank",
@@ -3109,18 +3304,14 @@ def _(filtered_mai_df, pl):
         "location_quotient",
         pl.col("mai_score").round(2)
     ).head(10)
-
-    filtered_top10_df
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_ranked_df, pl, selected_municipality):
     selected_market_df = mai_ranked_df.filter(
         pl.col("municipality_code") == selected_municipality.value
     )
-
-    selected_market_df
     return (selected_market_df,)
 
 
@@ -3135,18 +3326,16 @@ def _(comparison_municipality, enable_comparison, mai_ranked_df, pl):
     return (comparison_market_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(comparison_market_df, pl, selected_market_df):
     market_comparison_df = pl.concat([
         selected_market_df,
         comparison_market_df
     ])
-
-    market_comparison_df
     return (market_comparison_df,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(market_comparison_df, pl):
     comparison_summary_df = market_comparison_df.select(
         "municipality_name",
@@ -3161,8 +3350,6 @@ def _(market_comparison_df, pl):
         "location_quotient",
         "poverty_total"
     )
-
-    comparison_summary_df
     return
 
 
@@ -3202,9 +3389,7 @@ def _(mai_ranked_df, pl):
         "location_quotient",
         pl.col("mai_score").round(2)
     ).head(10)
-
-    mai_top10_df
-    return (mai_top10_df,)
+    return
 
 
 @app.cell
@@ -3225,7 +3410,7 @@ def _(mai_ranked_df):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mai_ranked_df, mai_weights, pl):
     mai_diagnostics_df = mai_ranked_df.select(
         "mai_rank",
@@ -3266,12 +3451,10 @@ def _(mai_ranked_df, mai_weights, pl):
         pl.col("mai_score").round(2)
 
     ).head(10)
-
-    mai_diagnostics_df
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(con, mo, national_industry_df):
     selected_industry_check_df = mo.sql(
         f"""
@@ -3282,6 +3465,7 @@ def _(con, mo, national_industry_df):
         FROM national_industry_df
         WHERE ciiu_group = '432';
         """,
+        output=False,
         engine=con
     )
     return
@@ -3298,6 +3482,7 @@ def _(con, mo, national_industry_df, selected_ciiu_group):
         FROM national_industry_df
         WHERE ciiu_group = '{selected_ciiu_group}';
         """,
+        output=False,
         engine=con
     )
     return (national_industry_check_df,)
@@ -3320,20 +3505,20 @@ def _(mai_indicators_df, national_industry_check_df, selected_ciiu_group):
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
+def _():
+    ##mo.md(r"""
     ## 9. Independent Analytical Verification
 
-    This section independently calculates the total number of
-    economic units for the selected industry using SQL and
-    Python. Both calculations should produce the same result,
-    confirming that the database construction and aggregation
-    process preserved the original census records.
-    """)
+    ##This section independently calculates the total number of
+    ##economic units for the selected industry using SQL and
+    ##Python. Both calculations should produce the same result,
+    ##confirming that the database construction and aggregation
+    ##process preserved the original census records.
+    ##""")
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(business_statistics, con, mo, selected_ciiu_group):
     verification_sql_df = mo.sql(
         f"""
@@ -3342,6 +3527,7 @@ def _(business_statistics, con, mo, selected_ciiu_group):
         FROM business_statistics
         WHERE ciiu_group = '{selected_ciiu_group}';
         """,
+        output=False,
         engine=con
     )
     return (verification_sql_df,)
@@ -3349,36 +3535,41 @@ def _(business_statistics, con, mo, selected_ciiu_group):
 
 @app.cell
 def _(Path, pl, selected_ciiu_group):
-    verification_cenu = pl.scan_parquet(
-        Path("db/data/cenu_2024.parquet")
-    )
+    verification_path = Path("db/data/cenu_2024.parquet")
 
-    verification_python_total = (
-        verification_cenu
-        .filter(pl.col("ciiu_group") == selected_ciiu_group)
-        .select(pl.len())
-        .collect()
-        .item()
-    )
+    if verification_path.exists():
+        verification_cenu = pl.scan_parquet(verification_path)
 
-    print("Python total:", verification_python_total)
+        verification_python_total = (
+            verification_cenu
+            .filter(pl.col("ciiu_group") == selected_ciiu_group)
+            .select(pl.len())
+            .collect()
+            .item()
+        )
+    else:
+        verification_cenu = None
+        verification_python_total = None
     return (verification_python_total,)
 
 
 @app.cell
-def _(selected_ciiu_group, verification_python_total, verification_sql_df):
+def _(verification_python_total, verification_sql_df):
     verification_sql_total = (
         verification_sql_df["total_economic_units"].item()
     )
 
-    print("Selected industry:", selected_ciiu_group)
-    print("SQL total:", verification_sql_total)
-    print("Python total:", verification_python_total)
+    if verification_python_total is not None:
+        verification_passed = (
+            verification_sql_total == verification_python_total
+        )
 
-    print(
-        "Independent verification passed:",
-        verification_sql_total == verification_python_total
-    )
+        verification_status = (
+            "Passed" if verification_passed else "Failed"
+        )
+    else:
+        verification_passed = None
+        verification_status = "Not performed: Original dataset unavailable."
     return
 
 
