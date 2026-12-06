@@ -349,177 +349,6 @@ def _(
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Market Explorer
-
-    Discover and compare business opportunities across Colombian
-    municipalities based on demographic, economic, industry,
-    and socioeconomic indicators.
-
-    The Market Attractiveness Index (MAI) ranges from 0 to 100.
-    Higher scores indicate greater relative market attractiveness
-    under your selected industry and indicator weights.
-
-    The index is a market screening tool, not a prediction
-    of business profitability.
-    """)
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ### Market Attractiveness Rankings
-
-    Explore the highest-ranked municipalities within your
-    selected geographic area.
-
-    Rankings are based on the national Market Attractiveness
-    Index benchmark and your applied indicator weights.
-    """)
-    return
-
-
-@app.cell
-def _(mo):
-    ranking_limit = mo.ui.dropdown(
-        options={
-            "Top 10": 10,
-            "Top 25": 25,
-            "Top 50": 50,
-            "All Municipalities": 1112
-        },
-        value="Top 10",
-        label="Municipalities to Display"
-    )
-
-    ranking_limit
-    return (ranking_limit,)
-
-
-@app.cell
-def _(filtered_mai_df, pl, ranking_limit):
-    market_ranking_display_df = filtered_mai_df.select(
-        pl.col("mai_rank").alias("National Rank"),
-        pl.col("municipality_name").alias("Municipality"),
-        pl.col("state_name").alias("Department"),
-        pl.col("mai_score").round(2).alias("MAI Score"),
-        pl.col("population_2024").alias("Population"),
-        pl.col("population_growth_pct").alias("Population Growth (%)"),
-        pl.col("industry_economic_units").alias("Economic Units"),
-        pl.col("industry_density").round(2).alias("Industry Density"),
-        pl.col("location_quotient").round(2).alias("Location Quotient")
-    ).head(ranking_limit.value)
-    return (market_ranking_display_df,)
-
-
-@app.cell
-def _(filtered_mai_df, market_ranking_display_df, mo):
-    mo.md(
-        f"Showing **{market_ranking_display_df.height:,}** of "
-        f"**{filtered_mai_df.height:,}** eligible municipalities "
-        "within the selected geographic area."
-    )
-    return
-
-
-@app.cell
-def _(market_ranking_display_df, mo):
-    market_ranking_table = mo.ui.table(
-        market_ranking_display_df,
-        pagination=True,
-        page_size=10,
-        selection=None,
-        show_download=True,
-        show_search=True
-    )
-
-    market_ranking_table
-    return
-
-
-@app.cell
-def _(mo):
-    mo.accordion({
-        "Understanding the Indicators": mo.md("""
-    - **National Rank:** Municipality position among all eligible Colombian municipalities.
-    - **MAI Score:** Relative market attractiveness from 0 to 100.
-    - **Population:** Estimated population in 2024.
-    - **Population Growth:** Projected population growth from 2024 to 2030.
-    - **Economic Units:** Observed economic units in the selected industry from the 2024 economic census microdata.
-    - **Industry Density:** Observed industry economic units per 10,000 inhabitants.
-    - **Location Quotient:** Industry concentration relative to the national average.
-
-    A Location Quotient above 1 indicates greater industry concentration than the national average.
-
-    Zero observed economic units does not necessarily indicate an absence of businesses or an untapped market opportunity.
-    """)
-    })
-    return
-
-
-@app.cell
-def _(filtered_mai_df):
-    market_kpi_municipalities = filtered_mai_df.height
-
-    market_kpi_economic_units = (
-        filtered_mai_df["industry_economic_units"].sum()
-    )
-
-    market_kpi_top_municipality = (
-        filtered_mai_df["municipality_name"][0]
-    )
-
-    market_kpi_top_score = (
-        filtered_mai_df["mai_score"][0]
-    )
-    return (
-        market_kpi_economic_units,
-        market_kpi_municipalities,
-        market_kpi_top_municipality,
-        market_kpi_top_score,
-    )
-
-
-@app.cell
-def _(
-    market_kpi_economic_units,
-    market_kpi_municipalities,
-    market_kpi_top_municipality,
-    market_kpi_top_score,
-    mo,
-):
-    mo.hstack([
-        mo.stat(
-            value=f"{market_kpi_municipalities:,}",
-            label="Municipalities Analyzed",
-            caption="Within selected area",
-            bordered=True
-        ),
-        mo.stat(
-            value=f"{market_kpi_economic_units:,}",
-            label="Industry Economic Units",
-            caption="2024 census records",
-            bordered=True
-        ),
-        mo.stat(
-            value=market_kpi_top_municipality,
-            label="Highest-Ranked Municipality",
-            caption="Within selected area",
-            bordered=True
-        ),
-        mo.stat(
-            value=f"{market_kpi_top_score:.2f}",
-            label="Highest MAI Score",
-            caption="Out of 100 points",
-            bordered=True
-        )
-    ], widths="equal")
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
     ## Customize Market Attractiveness
 
     Adjust the importance of each economic indicator
@@ -530,7 +359,7 @@ def _(mo):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mo):
     weight_population = mo.ui.slider(
         start=0, stop=100, step=5, value=25,
@@ -580,7 +409,7 @@ def _(mo):
     )
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(
     weight_density,
     weight_economic,
@@ -602,7 +431,7 @@ def _(
     return (total_selected_weight,)
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mo, total_selected_weight):
     if total_selected_weight == 100:
         weight_validation = mo.callout(
@@ -636,9 +465,794 @@ def _(mai_weights, total_mai_weight, total_selected_weight):
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Market Explorer
+
+    Discover and compare business opportunities across Colombian
+    municipalities based on demographic, economic, industry,
+    and socioeconomic indicators.
+
+    The Market Attractiveness Index (MAI) ranges from 0 to 100.
+    Higher scores indicate greater relative market attractiveness
+    under your selected industry and indicator weights.
+
+    The index is a market screening tool, not a prediction
+    of business profitability.
+    """)
+    return
+
+
+@app.cell
+def _(filtered_mai_df):
+    market_kpi_municipalities = filtered_mai_df.height
+
+    market_kpi_economic_units = (
+        filtered_mai_df["industry_economic_units"].sum()
+    )
+
+    market_kpi_top_municipality = (
+        filtered_mai_df["municipality_name"][0]
+    )
+
+    market_kpi_top_score = (
+        filtered_mai_df["mai_score"][0]
+    )
+    return (
+        market_kpi_economic_units,
+        market_kpi_municipalities,
+        market_kpi_top_municipality,
+        market_kpi_top_score,
+    )
+
+
+@app.cell(hide_code=True)
+def _(
+    market_kpi_economic_units,
+    market_kpi_municipalities,
+    market_kpi_top_municipality,
+    market_kpi_top_score,
+    mo,
+):
+    mo.hstack([
+        mo.stat(
+            value=f"{market_kpi_municipalities:,}",
+            label="Municipalities Analyzed",
+            caption="Within selected area",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"{market_kpi_economic_units:,}",
+            label="Industry Economic Units",
+            caption="2024 census records",
+            bordered=True
+        ),
+        mo.stat(
+            value=market_kpi_top_municipality,
+            label="Highest-Ranked Municipality",
+            caption="Within selected area",
+            bordered=True
+        ),
+        mo.stat(
+            value=f"{market_kpi_top_score:.2f}",
+            label="Highest MAI Score",
+            caption="Out of 100 points",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Market Attractiveness Rankings
+
+    Explore the highest-ranked municipalities within your
+    selected geographic area.
+
+    Rankings are based on the national Market Attractiveness
+    Index benchmark and your applied indicator weights.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    ranking_limit = mo.ui.dropdown(
+        options={
+            "Top 10": 10,
+            "Top 25": 25,
+            "Top 50": 50,
+            "All Municipalities": 1112
+        },
+        value="Top 10",
+        label="Municipalities to Display"
+    )
+
+    ranking_limit
+    return (ranking_limit,)
+
+
+@app.cell
+def _(filtered_mai_df, market_ranking_display_df, mo):
+    mo.md(
+        f"Showing **{market_ranking_display_df.height:,}** of "
+        f"**{filtered_mai_df.height:,}** eligible municipalities "
+        "within the selected geographic area."
+    )
+    return
+
+
+@app.cell
+def _(filtered_mai_df, pl, ranking_limit):
+    market_ranking_display_df = filtered_mai_df.select(
+        pl.col("mai_rank").alias("National Rank"),
+        pl.col("municipality_name").alias("Municipality"),
+        pl.col("state_name").alias("Department"),
+        pl.col("mai_score").round(2).alias("MAI Score"),
+        pl.col("population_2024").alias("Population"),
+        pl.col("population_growth_pct").alias("Population Growth (%)"),
+        pl.col("industry_economic_units").alias("Economic Units"),
+        pl.col("industry_density").round(2).alias("Industry Density"),
+        pl.col("location_quotient").round(2).alias("Location Quotient")
+    ).head(ranking_limit.value)
+    return (market_ranking_display_df,)
+
+
+@app.cell(hide_code=True)
+def _(market_ranking_display_df, mo):
+    market_ranking_table = mo.ui.table(
+        market_ranking_display_df,
+        pagination=True,
+        page_size=10,
+        selection=None,
+        show_download=True,
+        show_search=True
+    )
+
+    market_ranking_table
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.accordion({
+        "Understanding the Indicators": mo.md("""
+    - **National Rank:** Municipality position among all eligible Colombian municipalities.
+    - **MAI Score:** Relative market attractiveness from 0 to 100.
+    - **Population:** Estimated population in 2024.
+    - **Population Growth:** Projected population growth from 2024 to 2030.
+    - **Economic Units:** Observed economic units in the selected industry from the 2024 economic census microdata.
+    - **Industry Density:** Observed industry economic units per 10,000 inhabitants.
+    - **Location Quotient:** Industry concentration relative to the national average.
+
+    A Location Quotient above 1 indicates greater industry concentration than the national average.
+
+    Zero observed economic units does not necessarily indicate an absence of businesses or an untapped market opportunity.
+    """)
+    })
+    return
+
+
 @app.cell
 def _(mai_top10_df):
     mai_top10_df
+    return
+
+
+@app.cell
+def _(selected_market_df):
+    municipality_profile = selected_market_df.row(0, named=True)
+    return (municipality_profile,)
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_profile):
+    mo.md(f"""
+    ## Municipality Profile
+
+    # {municipality_profile["municipality_name"]}
+
+    **Department:** {municipality_profile["state_name"]}
+
+    Explore the demographic, economic, industry, and
+    socioeconomic characteristics of this municipality
+    to support informed business decisions.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mai_ranked_df, mo, municipality_profile):
+    mo.hstack([
+        mo.stat(
+            value=f'{municipality_profile["mai_score"]:.2f}',
+            label="Market Attractiveness",
+            caption="Out of 100 points",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'#{municipality_profile["mai_rank"]:,}',
+            label="National Rank",
+            caption=f"Out of {mai_ranked_df.height:,} municipalities",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_profile["population_2024"]:,}',
+            label="Population",
+            caption="2024 population estimate",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_profile["industry_economic_units"]:,}',
+            label="Industry Economic Units",
+            caption="2024 economic census",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell
+def _(pl, population_growth_df, selected_municipality, urbanization_df):
+    municipality_demographics = population_growth_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    ).row(0, named=True)
+
+    municipality_urbanization = urbanization_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    ).row(0, named=True)
+    return municipality_demographics, municipality_urbanization
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    ### Demographic Profile
+
+    Understand the size, projected growth, and urban
+    concentration of the selected municipality.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_demographics, municipality_urbanization):
+    mo.hstack([
+        mo.stat(
+            value=f'{municipality_demographics["population_2024"]:,}',
+            label="Current Population",
+            caption="2024 population estimate",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_demographics["population_2030"]:,}',
+            label="Projected Population",
+            caption="2030 population projection",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_demographics["population_growth_pct"]:+.2f}%',
+            label="Population Growth",
+            caption="Projected growth, 2024–2030",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_urbanization["urbanization_pct"]:.2f}%',
+            label="Urbanization Rate",
+            caption="Population in municipal urban center, 2024",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell
+def _(mo):
+    mo.accordion({
+        "Understanding Demographic Indicators": mo.md("""
+    - **Population:** Provides an indication of potential market size.
+    - **Projected Population:** Estimates the future population of the municipality.
+    - **Population Growth:** Indicates whether the population is expected to expand or contract.
+    - **Urbanization Rate:** Measures the percentage of inhabitants living in the municipal urban center.
+
+    Population size and growth can help assess potential demand,
+    while urbanization provides context for customer accessibility,
+    distribution, and business location decisions.
+
+    Population projections are estimates, not guaranteed outcomes.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(
+    economic_growth_df,
+    pl,
+    selected_municipality,
+    value_added_per_capita_df,
+):
+    municipality_economic = value_added_per_capita_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    ).row(0, named=True)
+
+    municipality_economic_growth = economic_growth_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    ).row(0, named=True)
+    return municipality_economic, municipality_economic_growth
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    ### Economic Profile
+
+    Understand the economic size, production per inhabitant,
+    and historical economic growth of the selected municipality.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_economic, municipality_economic_growth):
+    mo.hstack([
+        mo.stat(
+            value=f'${municipality_economic["value_added_billion_cop"]:,.2f}B',
+            label="Total Value Added",
+            caption="Billions of COP, 2024 provisional",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'${municipality_economic["value_added_per_capita_cop"]:,.0f}',
+            label="Value Added per Capita",
+            caption="COP per inhabitant, 2024",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_economic_growth["nominal_economic_growth_pct"]:+.2f}%',
+            label="Nominal Economic Growth",
+            caption="Cumulative growth, 2019–2024",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.accordion({
+        "Understanding Economic Indicators": mo.md("""
+    - **Total Value Added:** Measures the economic production generated within the municipality.
+    - **Value Added per Capita:** Measures economic production relative to the municipality's population.
+    - **Nominal Economic Growth:** Measures the percentage change in value added between 2019 and 2024.
+
+    These indicators provide context about the size and
+    economic performance of the local market.
+
+    Value added per capita is not equivalent to personal income
+    or consumer purchasing power.
+
+    Nominal economic growth includes the effects of inflation
+    and should not be interpreted as real economic growth.
+
+    The 2024 value added figures are provisional.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    ### Industry Profile
+
+    Understand the presence, density, and relative concentration
+    of the selected industry within the municipality.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_profile):
+    mo.hstack([
+        mo.stat(
+            value=f'{municipality_profile["total_economic_units"]:,}',
+            label="Total Economic Units",
+            caption="All observed industries, 2024",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_profile["industry_economic_units"]:,}',
+            label="Selected Industry Units",
+            caption="Selected CIIU group, 2024",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_profile["industry_density"]:.2f}',
+            label="Industry Density",
+            caption="Units per 10,000 inhabitants",
+            bordered=True
+        ),
+        mo.stat(
+            value=f'{municipality_profile["location_quotient"]:.2f}',
+            label="Location Quotient",
+            caption="National benchmark = 1.00",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_profile):
+    if municipality_profile["industry_economic_units"] == 0:
+        industry_interpretation = (
+            "No economic units were observed in the selected industry."
+        )
+    elif municipality_profile["location_quotient"] > 1:
+        industry_interpretation = (
+            "The selected industry has a higher concentration "
+            "than the national average."
+        )
+    elif municipality_profile["location_quotient"] < 1:
+        industry_interpretation = (
+            "The selected industry has a lower concentration "
+            "than the national average."
+        )
+    else:
+        industry_interpretation = (
+            "The selected industry has a concentration "
+            "equal to the national average."
+        )
+
+    mo.callout(
+        mo.md(f"**Industry Concentration:** {industry_interpretation}"),
+        kind="info"
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.accordion({
+        "Understanding Industry Indicators": mo.md("""
+    - **Total Economic Units:** All economic units observed in the municipality.
+    - **Selected Industry Units:** Economic units belonging to the selected CIIU group.
+    - **Industry Density:** Selected industry units per 10,000 inhabitants.
+    - **Location Quotient:** Relative industry concentration compared with the national benchmark.
+
+    A Location Quotient above 1 indicates higher relative
+    industry concentration, while a value below 1 indicates
+    lower relative concentration.
+
+    High industry concentration may indicate an established
+    business ecosystem, but it may also indicate stronger
+    competition.
+
+    Low industry concentration does not necessarily indicate
+    an untapped business opportunity.
+
+    All figures are based on the available 2024 economic
+    census microdata.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(
+    latest_socioeconomic_df,
+    municipal_poverty_df,
+    municipality_profile,
+    pl,
+    selected_municipality,
+):
+    municipality_socioeconomic = municipal_poverty_df.filter(
+        pl.col("municipality_code") == selected_municipality.value
+    ).row(0, named=True)
+
+    department_socioeconomic = latest_socioeconomic_df.filter(
+        pl.col("state_code") == municipality_profile["state_code"]
+    ).to_dicts()
+    return department_socioeconomic, municipality_socioeconomic
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md("""
+    ### Socioeconomic Profile
+
+    Understand living conditions, income, inequality,
+    and labor market characteristics relevant to
+    the selected municipality.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    #### Municipal Living Conditions
+
+    Multidimensional poverty indicators — 2018 census.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_socioeconomic):
+    mo.hstack([
+        mo.stat(
+            value=f'{municipality_socioeconomic["poverty_total"]:.2f}%',
+            label="Multidimensional Poverty",
+            caption="Total municipality",
+            bordered=True
+        ),
+        mo.stat(
+            value=(
+                f'{municipality_socioeconomic["poverty_urban"]:.2f}%'
+                if municipality_socioeconomic["poverty_urban"] is not None
+                else "N/A"
+            ),
+            label="Urban Poverty",
+            caption="Municipal urban center",
+            bordered=True
+        ),
+        mo.stat(
+            value=(
+                f'{municipality_socioeconomic["poverty_rural"]:.2f}%'
+                if municipality_socioeconomic["poverty_rural"] is not None
+                else "N/A"
+            ),
+            label="Rural Poverty",
+            caption="Population centers and dispersed rural areas",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell
+def _(mo, municipality_profile):
+    mo.md(f"""
+    #### Departmental Socioeconomic Context
+
+    **{municipality_profile["state_name"]} — 2025**
+
+    These indicators describe the department as a whole,
+    not the selected municipality individually.
+    """)
+    return
+
+
+@app.function
+def format_socioeconomic(value, format_spec, suffix=""):
+    if value is None:
+        return "N/A"
+
+    return format(value, format_spec) + suffix
+
+
+@app.cell
+def _(department_socioeconomic):
+    if department_socioeconomic:
+        department_profile = department_socioeconomic[0]
+    else:
+        department_profile = {}
+    return (department_profile,)
+
+
+@app.cell(hide_code=True)
+def _(department_profile, mo):
+    mo.hstack([
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("income_per_capita"),
+                ",.0f",
+                " COP"
+            ),
+            label="Monthly Income per Capita",
+            caption="Departmental household income per person",
+            bordered=True
+        ),
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("monetary_poverty"),
+                ".2f",
+                "%"
+            ),
+            label="Monetary Poverty",
+            caption="Departmental poverty rate",
+            bordered=True
+        ),
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("gini"),
+                ".3f"
+            ),
+            label="Gini Coefficient",
+            caption="Income inequality, 0–1",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(department_profile, mo):
+    mo.hstack([
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("participation_rate"),
+                ".2f",
+                "%"
+            ),
+            label="Labor Participation Rate",
+            caption="Departmental indicator",
+            bordered=True
+        ),
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("employment_rate"),
+                ".2f",
+                "%"
+            ),
+            label="Employment Rate",
+            caption="Departmental indicator",
+            bordered=True
+        ),
+        mo.stat(
+            value=format_socioeconomic(
+                department_profile.get("unemployment_rate"),
+                ".2f",
+                "%"
+            ),
+            label="Unemployment Rate",
+            caption="Departmental indicator",
+            bordered=True
+        )
+    ], widths="equal")
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.accordion({
+        "Understanding Socioeconomic Indicators": mo.md("""
+    - **Multidimensional Poverty:** Measures deprivation across multiple living conditions.
+    - **Monetary Poverty:** Measures the percentage of people living below the monetary poverty line.
+    - **Monthly Income per Capita:** Average monthly household income per person.
+    - **Gini Coefficient:** Measures income inequality. Higher values indicate greater inequality.
+    - **Labor Participation Rate:** Percentage of the working-age population participating in the labor force.
+    - **Employment Rate:** Percentage of the working-age population that is employed.
+    - **Unemployment Rate:** Percentage of the labor force that is unemployed.
+
+    Municipal poverty indicators are based on the 2018 census.
+
+    Departmental income, poverty, inequality, and labor market
+    indicators correspond to 2025.
+
+    Departmental indicators provide regional context and should
+    not be interpreted as municipality-specific measurements.
+
+    N/A indicates that data is unavailable in our database.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    ### Market Attractiveness Score Breakdown
+
+    Understand how each economic indicator contributes
+    to the municipality's overall Market Attractiveness
+    Index under the applied weights.
+    """)
+    return
+
+
+@app.cell
+def _():
+    mai_indicator_labels = {
+        "population_2024_score": "Population",
+        "population_growth_pct_score": "Population Growth",
+        "value_added_per_capita_cop_score": "Value Added per Capita",
+        "industry_density_score": "Industry Density",
+        "location_quotient_score": "Location Quotient",
+        "poverty_total_score": "Multidimensional Poverty"
+    }
+    return (mai_indicator_labels,)
+
+
+@app.cell(hide_code=True)
+def _(mai_indicator_labels, mai_weights, mo, municipality_profile, pl):
+    municipality_mai_breakdown = []
+
+    for _indicator in mai_weights:
+
+        _normalized_score = municipality_profile[_indicator]
+        _applied_weight = mai_weights[_indicator]
+        _contribution = _normalized_score * _applied_weight
+
+        municipality_mai_breakdown.append({
+            "Indicator": mai_indicator_labels[_indicator],
+            "Normalized Score": round(_normalized_score, 2),
+            "Applied Weight (%)": round(_applied_weight * 100, 2),
+            "MAI Contribution": round(_contribution, 2)
+        })
+
+    municipality_mai_breakdown_df = pl.DataFrame(
+        municipality_mai_breakdown
+    )
+
+    mo.ui.table(
+        municipality_mai_breakdown_df,
+        pagination=False,
+        selection=None,
+        show_download=False,
+        show_search=False
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo, municipality_profile):
+    mo.md(f"""
+    **Total Market Attractiveness Score: {municipality_profile["mai_score"]:.2f} / 100**
+
+    *Individual contributions are rounded to two decimal places.*
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.accordion({
+        "Understanding the MAI Calculation": mo.md("""
+    - **Normalized Score:** Each indicator is converted to a scale from 0 to 100 using national minimum and maximum values for eligible municipalities.
+    - **Applied Weight:** The relative importance assigned to each indicator.
+    - **MAI Contribution:** The normalized score multiplied by its applied weight, expressed as a proportion.
+
+    The final MAI score is the sum of the six indicator contributions.
+
+    Multidimensional poverty is reverse-scored, meaning that
+    lower poverty levels receive higher normalized scores.
+
+    The MAI is a relative market screening tool, not a
+    probability of business success or profitability.
+
+    Scores should not be directly compared across different
+    industries or weight configurations.
+    """)
+    })
+    return
+
+
+@app.cell
+def _(mai_weights, municipality_profile):
+    municipality_contribution_total = 0
+
+    for _indicator in mai_weights:
+        municipality_contribution_total += (
+            municipality_profile[_indicator]
+            * mai_weights[_indicator]
+        )
+
+    print("Calculated MAI:", round(municipality_contribution_total, 2))
+    print("Reported MAI:", round(municipality_profile["mai_score"], 2))
+
+    print(
+        "Validation passed:",
+        abs(
+            municipality_contribution_total
+            - municipality_profile["mai_score"]
+        ) < 0.000001
+    )
     return
 
 
