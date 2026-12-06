@@ -463,6 +463,7 @@ def _(
     comparison_socioeconomic_note,
     enable_comparison,
     mo,
+    municipality_comparison_chart,
 ):
     if comparison_available:
         comparison_tab_content = mo.vstack([
@@ -487,6 +488,7 @@ def _(
             comparison_socioeconomic_note,
 
             mo.md("### MAI Contribution Comparison"),
+            municipality_comparison_chart,
             comparison_mai_table,
             comparison_mai_kpis,
             comparison_mai_note
@@ -500,7 +502,10 @@ def _(
 
     else:
         comparison_tab_content = mo.callout(
-            mo.md("Enable municipality comparison in Market Configuration to compare two markets."),
+            mo.md(
+                "Enable municipality comparison in Market Configuration "
+                "to compare two markets."
+            ),
             kind="info"
         )
     return (comparison_tab_content,)
@@ -528,19 +533,24 @@ def _(
     department_socioeconomic_kpis,
     market_explorer_kpis,
     market_indicators_accordion,
+    market_landscape_chart,
+    market_opportunities_chart,
     market_ranking_description,
     market_ranking_table,
     mo,
     municipality_demographic_accordion,
     municipality_demographic_kpis,
     municipality_economic_accordion,
+    municipality_economic_chart,
     municipality_economic_kpis,
     municipality_industry_accordion,
     municipality_industry_kpis,
     municipality_lq_interpretation,
     municipality_mai_accordion,
     municipality_mai_breakdown_table,
+    municipality_mai_chart,
     municipality_mai_summary,
+    municipality_population_chart,
     municipality_poverty_kpis,
     municipality_profile_heading,
     municipality_profile_kpis,
@@ -551,6 +561,16 @@ def _(
         "Market Explorer": mo.vstack([
             mo.md("## Market Explorer"),
             market_explorer_kpis,
+            market_opportunities_chart,
+            market_landscape_chart,
+            mo.md("""
+    Each bubble represents a municipality. Larger bubbles
+    indicate larger populations, while the gold bubble
+    identifies your selected municipality, if included
+    in the geographic selection.
+
+    Scroll to zoom and drag to explore the chart horizontally.
+    """),
             mo.md("### Market Attractiveness Rankings"),
             ranking_limit,
             market_ranking_description,
@@ -564,10 +584,23 @@ def _(
 
             mo.md("### Demographic Profile"),
             municipality_demographic_kpis,
+            municipality_population_chart,
+            mo.md("""
+    Source: DANE population estimates and projections.
+    The gold reference line indicates the MAI baseline year.
+    Future population figures are projections, not guarantees.
+    """),
             municipality_demographic_accordion,
 
             mo.md("### Economic Profile"),
             municipality_economic_kpis,
+            municipality_economic_chart,
+            mo.md("""
+    Source: DANE municipal value added at current prices.
+    Figures reflect both economic activity and price changes.
+    Growth is nominal, not adjusted for inflation.
+    The 2024 figures are provisional.
+    """),
             municipality_economic_accordion,
 
             mo.md("### Industry Profile"),
@@ -584,6 +617,7 @@ def _(
             municipality_socioeconomic_accordion,
 
             mo.md("### MAI Score Breakdown"),
+            municipality_mai_chart,
             municipality_mai_breakdown_table,
             municipality_mai_summary,
             municipality_mai_accordion
@@ -817,6 +851,321 @@ def _(filtered_mai_df, pl, ranking_limit):
         pl.col("location_quotient").round(2).alias("Location Quotient")
     ).head(ranking_limit.value)
     return (market_ranking_display_df,)
+
+
+@app.cell
+def _(alt, filtered_mai_df, pl, selected_municipality):
+    market_opportunities_chart_df = (
+        filtered_mai_df.head(10)
+        .select([
+            pl.col("municipality_code"),
+            pl.col("mai_rank").alias("National Rank"),
+            pl.col("municipality_name").alias("Municipality"),
+            pl.col("state_name").alias("Department"),
+            pl.col("mai_score").cast(pl.Float64).alias("MAI Score"),
+            pl.col("population_2024").cast(pl.Int64).alias("Population"),
+            pl.col("industry_economic_units").cast(pl.Int64).alias("Economic Units")
+        ])
+        .with_columns(
+            (
+                pl.col("Municipality") + " — " + pl.col("Department")
+            ).alias("Market Label")
+        )
+    )
+
+    market_opportunities_base = alt.Chart(
+        market_opportunities_chart_df
+    ).encode(
+        x=alt.X(
+            "MAI Score:Q",
+            title="Market Attractiveness Index",
+            scale=alt.Scale(domain=[0, 100]),
+            axis=alt.Axis(values=[0, 25, 50, 75, 100])
+        ),
+        y=alt.Y(
+            "Market Label:N",
+            sort="-x",
+            title=None
+        )
+    )
+
+    market_opportunities_bars = market_opportunities_base.mark_bar(
+        cornerRadiusEnd=4,
+        size=22
+    ).encode(
+        color=alt.condition(
+            alt.datum.municipality_code == selected_municipality.value,
+            alt.value("#D4A72C"),
+            alt.value("#12372A")
+        ),
+        tooltip=[
+            "National Rank:Q",
+            "Municipality:N",
+            "Department:N",
+            alt.Tooltip("MAI Score:Q", format=".2f"),
+            alt.Tooltip("Population:Q", format=","),
+            alt.Tooltip("Economic Units:Q", format=",")
+        ]
+    )
+
+    market_opportunities_labels = market_opportunities_base.mark_text(
+        align="left",
+        dx=6,
+        fontSize=12
+    ).encode(
+        text=alt.Text("MAI Score:Q", format=".2f")
+    )
+
+    market_opportunities_chart = (
+        market_opportunities_bars + market_opportunities_labels
+    ).properties(
+        title="Top Market Opportunities",
+        width="container",
+        height=350
+    ).configure_view(
+        stroke=None
+    ).configure_axis(
+        gridColor="#E5E7EB",
+        labelFontSize=12,
+        titleFontSize=12
+    )
+    return (market_opportunities_chart,)
+
+
+@app.cell
+def _(filtered_mai_df, pl):
+    market_landscape_df = filtered_mai_df.select([
+        "municipality_code",
+        "municipality_name",
+        "state_name",
+        "mai_rank",
+        "mai_score",
+        "population_2024",
+        "value_added_per_capita_cop",
+        "industry_economic_units"
+    ]).with_columns([
+        pl.col("mai_score").cast(pl.Float64),
+        pl.col("population_2024").cast(pl.Int64),
+        pl.col("value_added_per_capita_cop").cast(pl.Float64),
+        pl.col("industry_economic_units").cast(pl.Int64)
+    ])
+    return (market_landscape_df,)
+
+
+@app.cell
+def _(municipality_population_df, pl, selected_municipality):
+    municipality_population_chart_df = (
+        municipality_population_df
+        .filter(
+            pl.col("municipality_code") == selected_municipality.value
+        )
+        .select(["year", "population"])
+        .sort("year")
+    )
+    return (municipality_population_chart_df,)
+
+
+@app.cell
+def _(pl, selected_municipality, value_added_df):
+    municipality_economic_chart_df = (
+        value_added_df
+        .filter(
+            pl.col("municipality_code") == selected_municipality.value
+        )
+        .select(["year", "value_added_billion_cop"])
+        .with_columns(
+            pl.col("value_added_billion_cop").cast(pl.Float64)
+        )
+        .sort("year")
+    )
+    return (municipality_economic_chart_df,)
+
+
+@app.cell
+def _(alt, municipality_economic_chart_df):
+    municipality_economic_chart = alt.Chart(
+        municipality_economic_chart_df
+    ).mark_line(
+        color="#12372A",
+        strokeWidth=3,
+        point=alt.OverlayMarkDef(
+            color="#12372A",
+            size=35
+        )
+    ).encode(
+        x=alt.X(
+            "year:Q",
+            title="Year",
+            scale=alt.Scale(domain=[2011, 2024]),
+            axis=alt.Axis(
+                format="d",
+                values=[2011, 2013, 2015, 2017, 2019, 2021, 2024]
+            )
+        ),
+        y=alt.Y(
+            "value_added_billion_cop:Q",
+            title="Value Added (Billion COP)",
+            scale=alt.Scale(zero=True),
+            axis=alt.Axis(format=",.0f")
+        ),
+        tooltip=[
+            alt.Tooltip(
+                "year:Q",
+                title="Year",
+                format="d"
+            ),
+            alt.Tooltip(
+                "value_added_billion_cop:Q",
+                title="Value Added (Billion COP)",
+                format=",.2f"
+            )
+        ]
+    ).properties(
+        title="Economic Evolution — 2011–2024",
+        width="container",
+        height=300
+    ).configure_view(
+        stroke=None
+    ).configure_axis(
+        gridColor="#E5E7EB",
+        labelFontSize=12,
+        titleFontSize=12
+    )
+    return (municipality_economic_chart,)
+
+
+@app.cell
+def _(alt, municipality_population_chart_df, pl):
+    municipality_population_line = alt.Chart(
+        municipality_population_chart_df
+    ).mark_line(
+        color="#12372A",
+        strokeWidth=3,
+        point=alt.OverlayMarkDef(
+            color="#12372A",
+            size=35
+        )
+    ).encode(
+        x=alt.X(
+            "year:Q",
+            title="Year",
+            scale=alt.Scale(domain=[2018, 2042]),
+            axis=alt.Axis(
+                format="d",
+                values=[2018, 2022, 2026, 2030, 2034, 2038, 2042]
+            )
+        ),
+        y=alt.Y(
+            "population:Q",
+            title="Population",
+            scale=alt.Scale(zero=False),
+            axis=alt.Axis(format="~s", tickCount=6)
+        ),
+        tooltip=[
+            alt.Tooltip("year:Q", title="Year", format="d"),
+            alt.Tooltip("population:Q", title="Population", format=",")
+        ]
+    )
+
+    population_baseline = alt.Chart(
+        pl.DataFrame({"year": [2024]})
+    ).mark_rule(
+        color="#D4A72C",
+        strokeDash=[5, 5],
+        strokeWidth=2
+    ).encode(
+        x="year:Q"
+    )
+
+    population_baseline_label = alt.Chart(
+        pl.DataFrame({"year": [2024]})
+    ).mark_text(
+        align="left",
+        baseline="top",
+        dx=8,
+        dy=8,
+        color="#B58B17",
+        fontSize=12,
+        fontWeight="bold"
+    ).encode(
+        x="year:Q",
+        y=alt.value(0),
+        text=alt.value("2024 MAI Baseline")
+    )
+
+    municipality_population_chart = (
+        municipality_population_line
+        + population_baseline
+        + population_baseline_label
+    ).properties(
+        title="Population Evolution — 2018–2042",
+        width="container",
+        height=300
+    ).configure_view(
+        stroke=None
+    ).configure_axis(
+        gridColor="#E5E7EB",
+        labelFontSize=12,
+        titleFontSize=12
+    )
+    return (municipality_population_chart,)
+
+
+@app.cell
+def _(alt, market_landscape_df, selected_municipality):
+    market_landscape_chart = alt.Chart(
+        market_landscape_df
+    ).mark_circle(
+        opacity=0.65
+    ).encode(
+        x=alt.X(
+            "value_added_per_capita_cop:Q",
+            title="Value Added per Capita (COP)",
+            axis=alt.Axis(format="~s")
+        ),
+        y=alt.Y(
+            "mai_score:Q",
+            title="Market Attractiveness Index",
+            scale=alt.Scale(domain=[0, 100])
+        ),
+        size=alt.Size(
+            "population_2024:Q",
+            title="Population",
+            scale=alt.Scale(range=[30, 1000])
+        ),
+        color=alt.condition(
+            alt.datum.municipality_code == selected_municipality.value,
+            alt.value("#D4A72C"),
+            alt.value("#12372A")
+        ),
+        tooltip=[
+            alt.Tooltip("municipality_name:N", title="Municipality"),
+            alt.Tooltip("state_name:N", title="Department"),
+            alt.Tooltip("mai_rank:Q", title="National Rank"),
+            alt.Tooltip("mai_score:Q", title="MAI Score", format=".2f"),
+            alt.Tooltip("population_2024:Q", title="Population", format=","),
+            alt.Tooltip(
+                "value_added_per_capita_cop:Q",
+                title="Value Added per Capita (COP)",
+                format=",.0f"
+            ),
+            alt.Tooltip(
+                "industry_economic_units:Q",
+                title="Economic Units"
+            )
+        ]
+    ).properties(
+        title="Market Attractiveness Landscape",
+        width="container",
+        height=400
+    ).configure_view(
+        stroke=None
+    ).configure_axis(
+        gridColor="#E5E7EB",
+        labelFontSize=12,
+        titleFontSize=12
+    ).interactive(bind_x=True, bind_y=False)
+    return (market_landscape_chart,)
 
 
 @app.cell(hide_code=True)
@@ -1408,6 +1757,132 @@ def _(mai_indicator_labels, mai_weights, mo, municipality_profile, pl):
         show_search=False
     )
     return (municipality_mai_breakdown_table,)
+
+
+@app.cell
+def _(mai_indicator_labels, mai_weights, municipality_profile, pl):
+    municipality_mai_chart_records = []
+
+    for _indicator in mai_weights:
+
+        _weight = mai_weights[_indicator]
+        _raw_indicator = _indicator.replace("_score", "")
+        _actual_value = municipality_profile[_raw_indicator]
+
+        if _raw_indicator == "population_2024":
+            _formatted_value = f"{_actual_value:,.0f}"
+
+        elif _raw_indicator == "value_added_per_capita_cop":
+            _formatted_value = f"COP {_actual_value:,.0f}"
+
+        elif _raw_indicator in [
+            "population_growth_pct",
+            "poverty_total"
+        ]:
+            _formatted_value = f"{_actual_value:.2f}%"
+
+        elif _raw_indicator == "industry_density":
+            _formatted_value = (
+                f"{_actual_value:.2f} per 10,000 inhabitants"
+            )
+
+        else:
+            _formatted_value = f"{_actual_value:.2f}"
+
+        municipality_mai_chart_records.append({
+            "Indicator": mai_indicator_labels[_indicator],
+            "Actual Value": _formatted_value,
+            "Normalized Score": float(
+                municipality_profile[_indicator]
+            ),
+            "Applied Weight (%)": float(_weight * 100),
+            "MAI Contribution": round(
+                float(municipality_profile[_indicator] * _weight), 2
+            )
+        })
+
+    municipality_mai_chart_df = pl.DataFrame(
+        municipality_mai_chart_records
+    )
+    return (municipality_mai_chart_df,)
+
+
+@app.cell
+def _(alt, municipality_mai_chart_df):
+    municipality_mai_chart_base = alt.Chart(
+        municipality_mai_chart_df
+    ).encode(
+        x=alt.X(
+            "MAI Contribution:Q",
+            title="Contribution to MAI Score (Points)",
+            scale=alt.Scale(zero=True)
+        ),
+        y=alt.Y(
+            "Indicator:N",
+            sort="-x",
+            title=None
+        )
+    )
+
+    municipality_mai_chart_bars = (
+        municipality_mai_chart_base.mark_bar(
+            color="#12372A",
+            cornerRadiusEnd=4,
+            size=25
+        ).encode(
+            tooltip=[
+                alt.Tooltip(
+                    "Indicator:N",
+                    title="Indicator"
+                ),
+                alt.Tooltip(
+                    "Actual Value:N",
+                    title="Actual Value"
+                ),
+                alt.Tooltip(
+                    "Normalized Score:Q",
+                    title="Normalized Score (0–100)",
+                    format=".2f"
+                ),
+                alt.Tooltip(
+                    "Applied Weight (%):Q",
+                    title="Applied Weight (%)",
+                    format=".0f"
+                ),
+                alt.Tooltip(
+                    "MAI Contribution:Q",
+                    title="MAI Contribution (Points)",
+                    format=".2f"
+                )
+            ]
+        )
+    )
+
+    municipality_mai_chart_labels = (
+        municipality_mai_chart_base.mark_text(
+            align="left",
+            dx=6,
+            fontSize=12
+        ).encode(
+            text=alt.Text("MAI Contribution:Q", format=".2f")
+        )
+    )
+
+    municipality_mai_chart = (
+        municipality_mai_chart_bars
+        + municipality_mai_chart_labels
+    ).properties(
+        title="MAI Score — Indicator Contributions",
+        width="container",
+        height=260
+    ).configure_view(
+        stroke=None
+    ).configure_axis(
+        gridColor="#E5E7EB",
+        labelFontSize=12,
+        titleFontSize=12
+    )
+    return (municipality_mai_chart,)
 
 
 @app.cell
@@ -2103,6 +2578,166 @@ def _(
     return (mai_contribution_comparison_df,)
 
 
+@app.cell
+def _(
+    comparison_available,
+    comparison_profile,
+    mai_indicator_labels,
+    mai_weights,
+    municipality_profile,
+    pl,
+):
+    comparison_chart_records = []
+
+    if comparison_available:
+        for _indicator in mai_weights:
+
+            _weight = mai_weights[_indicator]
+            _raw_indicator = _indicator.replace("_score", "")
+
+            for _market, _profile in [
+                ("Primary", municipality_profile),
+                ("Comparison", comparison_profile)
+            ]:
+
+                _actual_value = _profile[_raw_indicator]
+
+                if _raw_indicator == "population_2024":
+                    _formatted_value = f"{_actual_value:,.0f}"
+
+                elif _raw_indicator == "value_added_per_capita_cop":
+                    _formatted_value = f"COP {_actual_value:,.0f}"
+
+                elif _raw_indicator in [
+                    "population_growth_pct",
+                    "poverty_total"
+                ]:
+                    _formatted_value = f"{_actual_value:.2f}%"
+
+                elif _raw_indicator == "industry_density":
+                    _formatted_value = (
+                        f"{_actual_value:.2f} per 10,000 inhabitants"
+                    )
+
+                else:
+                    _formatted_value = f"{_actual_value:.2f}"
+
+                comparison_chart_records.append({
+                    "Indicator": mai_indicator_labels[_indicator],
+                    "Municipality": _profile["municipality_name"],
+                    "Market": _market,
+                    "Actual Value": _formatted_value,
+                    "Normalized Score": float(_profile[_indicator]),
+                    "Applied Weight": float(_weight * 100),
+                    "Contribution": round(
+                        float(_profile[_indicator] * _weight), 2
+                    )
+                })
+
+    comparison_chart_df = pl.DataFrame(comparison_chart_records)
+    return (comparison_chart_df,)
+
+
+@app.cell
+def _(
+    alt,
+    comparison_available,
+    comparison_chart_df,
+    comparison_profile,
+    mo,
+    municipality_profile,
+):
+    if comparison_available:
+
+        municipality_comparison_chart = alt.Chart(
+            comparison_chart_df
+        ).mark_bar(
+            cornerRadiusEnd=4,
+            size=18
+        ).encode(
+            x=alt.X(
+                "Contribution:Q",
+                title="Contribution to MAI Score (Points)",
+                scale=alt.Scale(zero=True)
+            ),
+            y=alt.Y(
+                "Indicator:N",
+                title=None,
+                sort=[
+                    "Population",
+                    "Population Growth",
+                    "Value Added per Capita",
+                    "Industry Density",
+                    "Location Quotient",
+                    "Multidimensional Poverty"
+                ]
+            ),
+            yOffset=alt.YOffset(
+                "Market:N",
+                sort=["Primary", "Comparison"]
+            ),
+            color=alt.Color(
+                "Market:N",
+                title="Municipality",
+                scale=alt.Scale(
+                    domain=["Primary", "Comparison"],
+                    range=["#12372A", "#D4A72C"]
+                ),
+                legend=alt.Legend(
+                    orient="top",
+                    labelExpr=(
+                        f"datum.label === 'Primary' ? "
+                        f"{municipality_profile['municipality_name']!r} : "
+                        f"{comparison_profile['municipality_name']!r}"
+                    )
+                )
+            ),
+            tooltip=[
+                alt.Tooltip(
+                    "Municipality:N",
+                    title="Municipality"
+                ),
+                alt.Tooltip(
+                    "Indicator:N",
+                    title="Indicator"
+                ),
+                alt.Tooltip(
+                    "Actual Value:N",
+                    title="Actual Value"
+                ),
+                alt.Tooltip(
+                    "Normalized Score:Q",
+                    title="Normalized Score (0–100)",
+                    format=".2f"
+                ),
+                alt.Tooltip(
+                    "Applied Weight:Q",
+                    title="Applied Weight (%)",
+                    format=".0f"
+                ),
+                alt.Tooltip(
+                    "Contribution:Q",
+                    title="MAI Contribution (Points)",
+                    format=".2f"
+                )
+            ]
+        ).properties(
+            title="Market Attractiveness — Municipality Comparison",
+            width="container",
+            height=350
+        ).configure_view(
+            stroke=None
+        ).configure_axis(
+            gridColor="#E5E7EB",
+            labelFontSize=12,
+            titleFontSize=12
+        )
+
+    else:
+        municipality_comparison_chart = mo.md("")
+    return (municipality_comparison_chart,)
+
+
 @app.cell(hide_code=True)
 def _(comparison_available, mai_contribution_comparison_df, mo):
     if comparison_available:
@@ -2229,7 +2864,7 @@ def _():
     import altair as alt
     from pathlib import Path
 
-    return Path, duckdb, pl
+    return Path, alt, duckdb, pl
 
 
 @app.cell
