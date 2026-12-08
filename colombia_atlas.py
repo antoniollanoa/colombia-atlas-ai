@@ -1211,6 +1211,8 @@ def _(
     market_explorer_kpis,
     market_indicators_accordion,
     market_landscape_chart,
+    market_map_description,
+    market_map_display,
     market_opportunities_chart,
     market_ranking_description,
     market_ranking_table,
@@ -1239,6 +1241,11 @@ def _(
             mo.md("## Market Explorer"),
             market_explorer_kpis,
             market_opportunities_chart,
+            mo.md("---"),
+            mo.md("### Geographic Market Opportunities"),
+            market_map_display,
+            market_map_description,
+            mo.md("---"),
             market_landscape_chart,
             mo.md("""
     Each bubble represents a municipality. Larger bubbles
@@ -1248,6 +1255,7 @@ def _(
 
     Scroll to zoom and drag to explore the chart horizontally.
     """),
+            mo.md("---"),
             mo.md("### Market Attractiveness Rankings"),
             ranking_limit,
             market_ranking_description,
@@ -1528,6 +1536,249 @@ def _(filtered_mai_df, pl, ranking_limit):
         pl.col("location_quotient").round(2).alias("Location Quotient")
     ).head(ranking_limit.value)
     return (market_ranking_display_df,)
+
+
+@app.cell
+def _(Path, json):
+    municipality_geojson_path = Path(
+        "db/data/municipality_boundaries.geojson"
+    )
+
+    with open(municipality_geojson_path, encoding="utf-8") as _file:
+        municipality_geojson = json.load(_file)
+    return (municipality_geojson,)
+
+
+@app.cell
+def _(municipal_indicators_df, municipality_geojson):
+    geographic_municipality_codes = []
+
+    for _feature in municipality_geojson["features"]:
+        geographic_municipality_codes.append(
+            _feature["properties"]["divipola_mun"]
+        )
+
+    analytical_municipality_codes = (
+        municipal_indicators_df["municipality_code"].to_list()
+    )
+    return
+
+
+@app.cell
+def _(filtered_mai_df):
+    market_map_lookup = {}
+
+    for _row in filtered_mai_df.iter_rows(named=True):
+        market_map_lookup[_row["municipality_code"]] = {
+            "Municipality": _row["municipality_name"],
+            "Department": _row["state_name"],
+            "National Rank": int(_row["mai_rank"]),
+            "MAI Score": round(float(_row["mai_score"]), 2),
+            "Population": int(_row["population_2024"]),
+            "Economic Units": int(_row["industry_economic_units"]),
+            "Industry Density": float(_row["industry_density"]),
+            "Location Quotient": float(_row["location_quotient"])
+        }
+    return (market_map_lookup,)
+
+
+@app.cell
+def _(market_map_lookup, municipality_geojson):
+    market_map_features = []
+
+    for _feature in municipality_geojson["features"]:
+
+        _code = _feature["properties"]["divipola_mun"]
+
+        if _code in market_map_lookup:
+
+            market_map_features.append({
+                "type": "Feature",
+                "geometry": _feature["geometry"],
+                "properties": {
+                    "Municipality Code": _code,
+                    **market_map_lookup[_code]
+                }
+            })
+
+    market_map_geojson = {
+        "type": "FeatureCollection",
+        "features": market_map_features
+    }
+    return (market_map_geojson,)
+
+
+@app.cell
+def _(
+    alt,
+    comparison_municipality,
+    enable_comparison,
+    market_map_geojson,
+    selected_municipality,
+):
+    market_opportunity_map = (
+        alt.Chart(
+            alt.Data(values=market_map_geojson["features"])
+        )
+        .mark_geoshape()
+        .encode(
+            color=alt.Color(
+                "properties.MAI Score:Q",
+                title="MAI Score",
+                scale=alt.Scale(
+                    domain=[0, 25, 50, 75, 100],
+                    range=[
+                        "#F0F5F1",
+                        "#A8C9B0",
+                        "#52966B",
+                        "#286044",
+                        "#12372A"
+                    ]
+                )
+            ),
+            stroke=alt.StrokeValue(
+                "white",
+                condition=[
+                    {
+                        "test": (
+                            alt.datum.properties["Municipality Code"]
+                            == selected_municipality.value
+                        ),
+                        "value": "#D4A72C"
+                    },
+                    {
+                        "test": (
+                            alt.datum.properties["Municipality Code"]
+                            == (
+                                comparison_municipality.value
+                                if enable_comparison.value
+                                else ""
+                            )
+                        ),
+                        "value": "#2563EB"
+                    }
+                ]
+            ),
+            strokeWidth=alt.StrokeWidthValue(
+                0.3,
+                condition=[
+                    {
+                        "test": (
+                            alt.datum.properties["Municipality Code"]
+                            == selected_municipality.value
+                        ),
+                        "value": 2.5
+                    },
+                    {
+                        "test": (
+                            alt.datum.properties["Municipality Code"]
+                            == (
+                                comparison_municipality.value
+                                if enable_comparison.value
+                                else ""
+                            )
+                        ),
+                        "value": 2.5
+                    }
+                ]
+            ),
+            tooltip=[
+                alt.Tooltip(
+                    "properties.Municipality:N",
+                    title="Municipality"
+                ),
+                alt.Tooltip(
+                    "properties.Department:N",
+                    title="Department"
+                ),
+                alt.Tooltip(
+                    "properties.National Rank:Q",
+                    title="National Rank"
+                ),
+                alt.Tooltip(
+                    "properties.MAI Score:Q",
+                    title="MAI Score",
+                    format=".2f"
+                ),
+                alt.Tooltip(
+                    "properties.Population:Q",
+                    title="Population",
+                    format=","
+                ),
+                alt.Tooltip(
+                    "properties.Economic Units:Q",
+                    title="Economic Units",
+                    format=","
+                ),
+                alt.Tooltip(
+                    "properties.Industry Density:Q",
+                    title="Industry Density",
+                    format=".2f"
+                ),
+                alt.Tooltip(
+                    "properties.Location Quotient:Q",
+                    title="Location Quotient",
+                    format=".2f"
+                )
+            ]
+        )
+        .project(type="mercator")
+        .properties(
+            title="Geographic Distribution of Market Attractiveness",
+            width="container",
+            height=550
+        )
+        .configure_view(stroke=None)
+    )
+    return (market_opportunity_map,)
+
+
+@app.cell
+def _(market_opportunity_map, mo):
+    market_map_display = mo.ui.altair_chart(
+        market_opportunity_map
+    )
+    return (market_map_display,)
+
+
+@app.cell
+def _(mo):
+    market_map_description = mo.vstack([
+        mo.md("""
+        - **Green shading:** Higher MAI scores are darker.
+        - **Gold border:** Primary municipality.
+        - **Blue border:** Comparison municipality.
+        - **Hover:** View detailed municipal indicators.
+
+        Select a department to explore its municipalities.
+
+        *MAI scores are calculated nationally.*
+        """),
+        mo.Html("""
+        <div style="
+            font-size: 12px;
+            color: #6B7280;
+            line-height: 1.5;
+            border-top: 1px solid #E5E7EB;
+            padding-top: 8px;
+            padding-bottom: 12px;
+        ">
+            <strong>Cartographic source:</strong>
+            <a href="https://www.dane.gov.co">DANE</a>,
+            Marco Geoestadístico Nacional 2025.<br>
+            <strong>Geographic simplification:</strong>
+            <a href="https://github.com/ytolosa/mapas-colombia">
+                ytolosa/mapas-colombia
+            </a> |
+            <a href="https://creativecommons.org/licenses/by/4.0/">
+                CC BY 4.0
+            </a>.<br>
+            <strong>Analytical visualization:</strong>
+            Colombia Atlas AI.
+        </div>
+        """)
+    ])
+    return (market_map_description,)
 
 
 @app.cell

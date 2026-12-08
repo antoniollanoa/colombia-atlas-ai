@@ -386,6 +386,58 @@ The conversion was validated by comparing the original
 and converted datasets. Both contained the same records,
 columns, and values.
 
+### 2.9 Municipality Geographic Boundaries
+
+**Source:** DANE — Marco Geoestadístico Nacional 2025 (MGN).
+
+**Geographic data provider:**
+https://github.com/ytolosa/mapas-colombia
+
+**Local file:** `db/data/municipality_boundaries.geojson`
+
+**Original filename:** `col_municipios_real_nacional.geojson`
+
+**License:** CC BY 4.0, as stated by the geographic data provider.
+
+**Purpose:** Visualize the geographic distribution of the
+Market Attractiveness Index (MAI) across Colombia.
+
+**Dataset characteristics:**
+
+- 1,122 geographic features.
+- 1,122 unique geographic identifiers.
+- Approximately 2.39 MB in file size.
+- Municipality identifier: `divipola_mun`.
+- Geographic format: GeoJSON.
+
+**Data integration and validation:**
+
+- Geographic features are matched with analytical records
+  using five-character DIVIPOLA municipality codes.
+- All 1,112 eligible analytical municipalities were matched.
+- Geographic coverage: 100%.
+- Missing analytical municipalities: 0.
+- Ten additional geographic features are excluded because
+  they fall outside the analytical dataset.
+
+**Transformations:**
+
+- Analytical indicators are added to geographic properties.
+- Geographic features respond to the selected department.
+- MAI scores respond to industry selection and applied weights.
+- Original geographic coordinates are preserved.
+- Marimo's native Altair component is used to optimize rendering.
+
+**Limitations:**
+
+- Geographic boundaries are simplified for visualization.
+- Geographic and analytical datasets have different reference years.
+- The map is intended for market analysis, not legal or
+  administrative boundary determination.
+
+**Attribution:** DANE, MGN 2025; geographic simplification
+by ytolosa/mapas-colombia; analytical visualization by
+Colombia Atlas AI.
 
 ## 3. English Industry Translations
 
