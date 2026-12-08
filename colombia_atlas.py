@@ -776,29 +776,30 @@ def _(mo):
     _gitignore = mo.notebook_dir() / ".gitignore"
 
     mo.stop(
-        not _gitignore.exists() or ".env" not in _gitignore.read_text().split(),
+        _env_file.exists() and (
+            not _gitignore.exists()
+            or ".env" not in _gitignore.read_text().split()
+        ),
         "Add .env to .gitignore."
     )
 
-    mo.stop(
-        not _env_file.exists(),
-        "Create a .env file in the root folder."
-    )
-
-    load_dotenv(_env_file, override=True)
-
-    mo.stop(
-        not os.environ.get("OPENROUTER_API_KEY"),
-        "Add OPENROUTER_API_KEY to your .env file."
-    )
+    if _env_file.exists():
+        load_dotenv(_env_file, override=False)
 
     MODEL = "deepseek/deepseek-v4.1-flash-1017"
 
-    client = anthropic.Anthropic(
-        api_key=os.environ["OPENROUTER_API_KEY"],
-        base_url="https://openrouter.ai/api"
-    )
-    return MODEL, anthropic, client
+    _api_key = os.environ.get("OPENROUTER_API_KEY")
+
+    ai_available = bool(_api_key)
+
+    if ai_available:
+        client = anthropic.Anthropic(
+            api_key=_api_key,
+            base_url="https://openrouter.ai/api"
+        )
+    else:
+        client = None
+    return MODEL, ai_available, anthropic, client
 
 
 @app.cell
@@ -1398,8 +1399,14 @@ def _(mo, translate):
 
 
 @app.cell
-def _(MODEL, anthropic, client, translate):
+def _(MODEL, ai_available, anthropic, client, translate):
     def generate_ai_report(system_prompt, user_prompt):
+
+        if not ai_available:
+            return translate(
+                "⚠️ AI features are unavailable because no API key has been configured.",
+                "⚠️ Las funciones de IA no están disponibles porque no se ha configurado una clave de API."
+            )
 
         try:
 
@@ -1449,6 +1456,7 @@ def _(MODEL, anthropic, client, translate):
 def _(
     MODEL,
     ai_analytical_context,
+    ai_available,
     anthropic,
     business_description,
     chatbot_system_prompt,
@@ -1457,6 +1465,12 @@ def _(
     translate,
 ):
     def generate_chatbot_response(messages, config):
+
+        if not ai_available:
+            return translate(
+                "AI features are unavailable because no API key has been configured.",
+                "Las funciones de IA no están disponibles porque no se ha configurado una clave de API."
+            )
 
         chatbot_context = (
             chatbot_system_prompt
@@ -5629,6 +5643,7 @@ def _(industry_finder_context, industry_finder_description, json):
 
 @app.cell
 def _(
+    ai_available,
     generate_ai_report,
     industry_finder_button,
     industry_finder_description,
@@ -5640,7 +5655,19 @@ def _(
 ):
     if industry_finder_button.value:
 
-        if not industry_finder_description.value.strip():
+        if not ai_available:
+
+            industry_finder_result = mo.callout(
+                mo.md(
+                    translate(
+                        "AI features are unavailable because no API key has been configured.",
+                        "Las funciones de IA no están disponibles porque no se ha configurado una clave de API."
+                    )
+                ),
+                kind="warn"
+            )
+
+        elif not industry_finder_description.value.strip():
 
             industry_finder_result = mo.callout(
                 mo.md(
