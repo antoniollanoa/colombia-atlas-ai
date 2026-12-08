@@ -226,7 +226,8 @@ def _(mo, municipality_options):
     selected_municipality = mo.ui.dropdown(
         options=municipality_options,
         value=list(municipality_options.keys())[0],
-        label="Municipality"
+        label="Municipality",
+        searchable=True
     )
     return (selected_municipality,)
 
