@@ -2304,10 +2304,37 @@ def _(municipal_indicators_df, municipality_geojson):
 
 
 @app.cell
-def _(filtered_mai_df):
+def _(
+    comparison_municipality,
+    enable_comparison,
+    filtered_mai_df,
+    mai_ranked_df,
+    pl,
+):
+    market_map_df = filtered_mai_df.clone()
+
+    if enable_comparison.value and comparison_municipality.value:
+
+        _comparison_department = mai_ranked_df.filter(
+            pl.col("municipality_code") == comparison_municipality.value
+        )
+
+        if _comparison_department.height > 0:
+
+            _comparison_state_code = _comparison_department["state_code"].item()
+
+            _comparison_department_df = mai_ranked_df.filter(
+                pl.col("state_code") == _comparison_state_code
+            )
+
+            market_map_df = pl.concat([
+                market_map_df,
+                _comparison_department_df
+            ]).unique(subset=["municipality_code"])
+
     market_map_lookup = {}
 
-    for _row in filtered_mai_df.iter_rows(named=True):
+    for _row in market_map_df.iter_rows(named=True):
         market_map_lookup[_row["municipality_code"]] = {
             "Municipality": _row["municipality_name"],
             "Department": _row["state_name"],
@@ -6955,8 +6982,6 @@ def _(con, selected_ciiu_group):
         """,
         params=[selected_ciiu_group]
     ).pl()
-
-    verification_sql_df
     return (verification_sql_df,)
 
 
