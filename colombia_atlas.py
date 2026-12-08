@@ -6471,18 +6471,10 @@ def _(industry_group):
     return (selected_ciiu_group,)
 
 
-@app.cell(hide_code=True)
-def _(
-    con,
-    industry_density_df,
-    location_quotient_df,
-    mo,
-    municipal_indicators_df,
-    municipality_industry_df,
-    selected_ciiu_group,
-):
-    mai_indicators_df = mo.sql(
-        f"""
+@app.cell
+def _(con, selected_ciiu_group):
+    mai_indicators_df = con.sql(
+        """
         SELECT
             m.*,
             COALESCE(b.economic_units, 0) AS industry_economic_units,
@@ -6491,18 +6483,21 @@ def _(
         FROM municipal_indicators_df AS m
         LEFT JOIN municipality_industry_df AS b
             ON m.municipality_code = b.municipality_code
-            AND b.ciiu_group = '{selected_ciiu_group}'
+            AND b.ciiu_group = ?
         LEFT JOIN industry_density_df AS d
             ON m.municipality_code = d.municipality_code
-            AND d.ciiu_group = '{selected_ciiu_group}'
+            AND d.ciiu_group = ?
         LEFT JOIN location_quotient_df AS l
             ON m.municipality_code = l.municipality_code
-            AND l.ciiu_group = '{selected_ciiu_group}'
-        ORDER BY m.municipality_name;
+            AND l.ciiu_group = ?
+        ORDER BY m.municipality_name
         """,
-        output=False,
-        engine=con
-    )
+        params=[
+            selected_ciiu_group,
+            selected_ciiu_group,
+            selected_ciiu_group
+        ]
+    ).pl()
     return (mai_indicators_df,)
 
 
@@ -6949,18 +6944,19 @@ def _():
     return
 
 
-@app.cell(hide_code=True)
-def _(business_statistics, con, mo, selected_ciiu_group):
-    verification_sql_df = mo.sql(
-        f"""
+@app.cell
+def _(con, selected_ciiu_group):
+    verification_sql_df = con.sql(
+        """
         SELECT
             SUM(economic_units) AS total_economic_units
         FROM business_statistics
-        WHERE ciiu_group = '{selected_ciiu_group}';
+        WHERE ciiu_group = ?
         """,
-        output=False,
-        engine=con
-    )
+        params=[selected_ciiu_group]
+    ).pl()
+
+    verification_sql_df
     return (verification_sql_df,)
 
 
