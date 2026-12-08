@@ -901,6 +901,21 @@ def _():
     17. Do not recommend the primary municipality as an
         alternative market to itself.
     18. Avoid repeating the same findings across report sections.
+    19. Express industry density exclusively as economic
+        units per 10,000 inhabitants, consistent with the
+        application's methodology.
+
+    20. Do not infer customer demand, labor availability,
+        purchasing power or market saturation directly
+        from the Location Quotient.
+
+    21. Refer to census observations as economic units.
+        Do not assume that these units are formally
+        registered businesses or establishments.
+
+    22. Avoid repeating interpretations across sections.
+        Prioritize concise, actionable and evidence-based
+        business insights.
 
     REPORT STRUCTURE
 
@@ -953,7 +968,7 @@ def _():
     - Do not present business success or profitability as guaranteed.
     - Aim for approximately 700 to 1000 words.
     """
-    return
+    return (ai_system_prompt,)
 
 
 @app.cell
@@ -1046,7 +1061,7 @@ def _(MODEL, anthropic, client):
         except anthropic.APIError:
             return "Error: Unable to generate the report. Please try again later."
 
-    return
+    return (generate_ai_report,)
 
 
 @app.cell
@@ -1060,13 +1075,17 @@ def _(mo):
 
 
 @app.cell
-def _(ai_user_prompt, generate_report_button, mo, municipality_profile):
+def _(
+    ai_system_prompt,
+    ai_user_prompt,
+    generate_ai_report,
+    generate_report_button,
+    mo,
+):
     if generate_report_button.value:
-
-        ai_report = (
-            "Test successful: Report generation triggered.\n\n"
-            f"Municipality: {municipality_profile['municipality_name']}\n\n"
-            f"Prompt length: {len(ai_user_prompt):,} characters"
+        ai_report = generate_ai_report(
+            ai_system_prompt,
+            ai_user_prompt
         )
 
         ai_report_output = mo.vstack([
@@ -1075,7 +1094,6 @@ def _(ai_user_prompt, generate_report_button, mo, municipality_profile):
         ])
 
     else:
-
         ai_report = ""
 
         ai_report_output = mo.callout(
