@@ -242,3 +242,6 @@ __marimo__/
 # DANE restricted source microdata
 db/data/cenu_2024.parquet
 db/data/base_anonimizada_categoricas.csv
+
+# Aggregated census data — pending redistribution clarification
+db/data/business_statistics.parquet

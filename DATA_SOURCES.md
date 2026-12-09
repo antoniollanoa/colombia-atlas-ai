@@ -884,6 +884,46 @@ These results demonstrate that the documented installation and database construc
 
 **Validation limitations:** The test reused a previously downloaded official DANE census CSV rather than downloading it again. It was conducted on the developer's computer in an isolated project directory, not on an independent computer. Individual database values were not exhaustively compared. Live AI responses, Linux deployment compatibility, and data redistribution permissions were outside the scope of this test.
 
+### 8.2 Alternative Database Construction Pathway
+
+To reduce deployment storage and processing requirements, an alternative database construction pathway was developed using aggregated economic census statistics.
+
+The `business_statistics.parquet` file contains three columns:
+
+- `municipality_code`
+- `ciiu_group`
+- `economic_units`
+
+The database construction script prioritizes the original census dataset when available. If the original dataset is unavailable, it can use the aggregated statistics instead. If neither dataset is available, the script raises an informative error.
+
+#### Validation Results
+
+Both construction pathways were tested on December 9, 2026.
+
+| Validation metric | Result |
+|---|---:|
+| Aggregated records | 23,624 |
+| Economic units preserved | 1,024,548 |
+| Geographic areas covered | 1,112 |
+| Industry groups covered | 222 |
+| Aggregated file size | 83,042 bytes |
+| Database tables compared | 8 |
+| Database records compared | 126,217 |
+| Tables with identical schemas and contents | 8/8 |
+| Functional application tests passed | 10/10 |
+
+The comparison included every record and column across all eight database tables, independently of physical row order. No differences were detected.
+
+The application was also tested without the original census dataset, confirming that its analytical features remain functional.
+
+#### Limitations
+
+The independent verification against the original census requires access to the original microdata. When this dataset is unavailable, the application reports that the verification was not performed.
+
+The aggregated dataset remains excluded from Git tracking pending clarification of redistribution conditions. Technical equivalence does not establish authorization for public distribution.
+
+Testing was conducted locally on Windows. Production deployment on Render has not yet been validated.
+
 
 ---
 

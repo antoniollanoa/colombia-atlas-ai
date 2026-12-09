@@ -274,16 +274,38 @@ print(industries.head(5))
 # 8. CREATE BUSINESS STATISTICS TABLE
 # ============================================================
 
-cenu = pl.scan_parquet(
-    DATA_DIR / "cenu_2024.parquet"
-)
+cenu_path = DATA_DIR / "cenu_2024.parquet"
+aggregated_path = DATA_DIR / "business_statistics.parquet"
 
-business_statistics = cenu.group_by(
-    "municipality_code",
-    "ciiu_group"
-).agg(
-    pl.len().alias("economic_units")
-).collect()
+if cenu_path.exists():
+    print("Data source: Original CENU dataset")
+
+    cenu = pl.scan_parquet(cenu_path)
+
+    business_statistics = cenu.group_by(
+        "municipality_code",
+        "ciiu_group"
+    ).agg(
+        pl.len().alias("economic_units")
+    ).collect()
+
+    original_cenu_records = cenu.select(
+        pl.len()
+    ).collect().item()
+
+elif aggregated_path.exists():
+    print("Data source: Aggregated CENU statistics")
+
+    business_statistics = pl.read_parquet(aggregated_path)
+
+    original_cenu_records = None
+
+else:
+    raise FileNotFoundError(
+        "No census dataset available. "
+        "Provide cenu_2024.parquet or "
+        "business_statistics.parquet in db/data/."
+    )
 
 con.register("business_statistics_source", business_statistics)
 
@@ -296,8 +318,11 @@ con.unregister("business_statistics_source")
 
 print("\n--- BUSINESS STATISTICS ---")
 
-print("Original CENU records:",
-      cenu.select(pl.len()).collect().item())
+if original_cenu_records is not None:
+    print("Original CENU records:",
+          original_cenu_records)
+else:
+    print("Original CENU records: Not available")
 
 print("Business statistics records:",
       business_statistics.height)
