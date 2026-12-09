@@ -13,8 +13,7 @@ and business expansion decisions across Colombia.
 All source datasets are processed using Python and Polars
 and integrated into a local DuckDB database.
 
-The application presents information in English while preserving
-original Colombian geographic names and official industry codes.
+The application supports English and Spanish while preserving original Colombian geographic names and official industry codes. English is the default language, and users can switch to Spanish according to their preferences.
 
 Official DANE website: https://www.dane.gov.co/
 
@@ -443,8 +442,9 @@ Colombia Atlas AI.
 
 **Local filename:** `db/data/industry_translations_en.csv`
 
-Colombia Atlas AI is designed primarily for English-speaking
-users interested in understanding Colombian markets.
+Colombia Atlas AI is designed for both Spanish-speaking Colombian entrepreneurs and English-speaking users interested in understanding Colombian markets.
+
+The bilingual interface improves accessibility while preserving the original Spanish industry descriptions and official CIIU codes.
 
 The original CIIU industry descriptions are written in Spanish.
 English translations were created to improve accessibility.
@@ -581,8 +581,11 @@ Additionally, some geographic areas in the population
 reference table are not covered by the economic census
 or municipal poverty datasets.
 
-Missing information is preserved as missing rather than
-automatically replaced with zero.
+Missing socioeconomic information is preserved as missing rather than automatically replaced with zero.
+
+When a municipality has no matching economic census records for the selected CIIU group, industry-specific economic unit counts, industry density, and location quotients are represented as zero for analytical purposes.
+
+These zero values indicate the absence of observed economic units in the available census data, not necessarily the absence of the economic activity in the municipality.
 
 ### 5.5 Translation Validation
 
@@ -597,10 +600,11 @@ with no missing English translations.
 
 ### 5.6 Database Reproducibility
 
-The database was rebuilt successfully on December 4, 2026,
-following the removal of the census microdata from Git history.
+The database was successfully rebuilt on December 4, 2026, following the removal of the census microdata from Git history.
 
-The rebuild reproduced:
+An additional database rebuild was successfully completed on December 8, 2026, as part of the final application validation process.
+
+Both rebuilds reproduced:
 
 - Eight database tables.
 - 126,217 database records.
@@ -608,12 +612,13 @@ The rebuild reproduced:
 - 248 industry classifications.
 - Seven successful relationship checks.
 
-This confirms reproducibility using the locally available
-source files.
+The application was also successfully tested without access to the original census microdata, using the previously generated DuckDB database.
 
-Reproduction from a completely new installation has not
-yet been independently tested.
+When the original census dataset is unavailable, the independent Python verification is reported as not performed.
 
+These results confirm consistent database record counts and relationship validation using the locally available source files.
+
+Reproduction from a completely new installation has not yet been independently tested.
 
 ## 6. Data Attribution and Redistribution
 
@@ -648,26 +653,27 @@ previously downloaded copies or cached historical objects.
 
 ### 6.2 Other Source Datasets
 
-The remaining six original datasets are official statistical
-publications obtained from DANE.
+The remaining six original datasets are official statistical publications obtained from DANE.
 
-Their redistribution conditions must be reviewed before
-making the repository publicly accessible.
+These datasets are currently included in the public GitHub repository to support academic reproducibility.
+
+Their inclusion does not imply unrestricted redistribution rights. Dataset-specific redistribution conditions remain subject to verification.
+
+All original datasets are attributed to DANE, and their official publication pages are documented in Section 2.
 
 ### 6.3 Derived Data
 
-Colombia Atlas AI generates aggregated business statistics,
-economic indicators, market rankings, and AI-assisted insights.
+Colombia Atlas AI generates aggregated business statistics, economic indicators, market rankings, and AI-assisted insights.
 
-These outputs are analytical transformations of the original
-datasets.
+These outputs are analytical transformations of the original datasets.
 
-Permission to publicly distribute census-derived aggregates
-must be verified before public deployment.
+The GitHub repository is publicly accessible to comply with the academic project requirements. However, the original economic census microdata, its Parquet equivalent, and the generated DuckDB database are excluded from version control.
 
-The repository remains private while these distribution
-conditions are being reviewed.
+Permission to publicly distribute census-derived aggregates remains subject to verification before public application deployment.
 
+The application also uses OpenRouter to generate AI-assisted interpretations of selected analytical indicators. Original census microdata is not included in AI prompts. Applicable conditions for sharing derived analytical information with external AI services must also be considered.
+
+Public repository access does not constitute confirmation that all source data redistribution or external processing permissions have been granted.
 
 ## 7. General Analytical Limitations
 
@@ -711,8 +717,7 @@ git clone https://github.com/antoniollanoa/colombia-atlas-ai.git
 cd colombia-atlas-ai
 ```
 
-Repository access is currently restricted while data
-distribution permissions are being reviewed.
+The GitHub repository is publicly accessible. The original economic census microdata must be obtained directly from DANE.
 
 
 ### Step 2 — Install Project Dependencies
@@ -722,7 +727,7 @@ The project uses `uv` for Python dependency management.
 From the project root directory, run:
 
 ```bash
-uv sync
+uv sync --locked
 ```
 
 
@@ -788,7 +793,6 @@ should be committed to the repository.
 Before constructing the database, confirm that the
 following files are available:
 
-```text
 db/
 ├── build.py
 └── data/
@@ -798,9 +802,13 @@ db/
     ├── department_poverty.xlsx
     ├── industry_translations_en.csv
     ├── municipal_poverty.xlsx
+    ├── municipality_boundaries.geojson
     ├── population.xlsx
     └── value_added.xlsx
-```
+
+The municipality boundary file is required for the application's interactive geographic visualization. Its source, attribution, and geographic coverage are documented in Section 2.9.
+
+The geographic boundary and English industry translation files are maintained as part of the project.
 
 The original census CSV may also remain locally in the
 data directory, but it is not required after conversion.
@@ -841,6 +849,41 @@ results are:
 If the results differ, verify the source dataset versions,
 filenames, and data transformations before continuing.
 
+### 8.1 Fresh Installation and Reproducibility Validation
+
+On December 8, 2026, a reproducibility test was conducted using a fresh clone of the public GitHub repository in a separate local directory.
+
+The test was performed without reusing the original virtual environment, generated database, or API credentials.
+
+| Validation | Result |
+|---|---|
+| GitHub repository clone | Passed |
+| Dependency installation using `uv sync --locked` | Passed |
+| Python version | 3.14.7 |
+| Required library imports | 8/8 successful |
+| Census CSV-to-Parquet conversion | Passed |
+| Original census records preserved | 1,024,548 |
+| Database construction | Passed |
+| Database tables | 8 |
+| Total database records | 126,217 |
+| Database relationship validation | 7/7 passed |
+| Missing English industry translations | 0 |
+| Fresh database size | 2.51 MiB |
+| Application functionality tests | 18/18 passed |
+| Application functionality without API credentials | Passed |
+| Git protection of sensitive and generated files | Passed |
+
+The reconstructed database reproduced the expected table counts, economic unit totals, relationship validation results, and previously documented missing values.
+
+Using CIIU group 432 and the default Market Attractiveness Index weights, the application also reproduced the following analytical results:
+
+- Cali: MAI score of 31.96.
+- Medellín: MAI score of 33.77.
+
+These results demonstrate that the documented installation and database construction procedures are reproducible within the tested Windows environment.
+
+**Validation limitations:** The test reused a previously downloaded official DANE census CSV rather than downloading it again. It was conducted on the developer's computer in an isolated project directory, not on an independent computer. Individual database values were not exhaustively compared. Live AI responses, Linux deployment compatibility, and data redistribution permissions were outside the scope of this test.
+
 
 ---
 
@@ -856,4 +899,4 @@ filenames, and data transformations before continuing.
 
 **Primary data provider:** DANE, Colombia
 
-**Last updated:** December 4, 2026
+**Last updated:** December 8, 2026
