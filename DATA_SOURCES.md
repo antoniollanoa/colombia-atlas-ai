@@ -20,65 +20,37 @@ Official DANE website: https://www.dane.gov.co/
 
 ## 2. Source Datasets
 
-### 2.1 National Economic Census (CENU 2024)
+### 2.1 National Urban Economic Census (CENU 2024)
 
-**Source:** DANE — Censo Económico Nacional Urbano 2024
+**Default source:** DANE public results API, module `sectoral_reference_2023`.
 
-**Official website:**
-https://microdatos.dane.gov.co/index.php/catalog/917
+**Results portal:** https://censoeconomiconacionalurbano.dane.gov.co/resultados/
 
-**Local filename:** `db/data/cenu_2024.parquet`
+**API base:** https://censoeconomiconacionalurbano.dane.gov.co/backend
 
-**Original format:** CSV
+**Retrieval code:** `db/cenu_api.py`, called by `db/build.py`.
 
-**Reference year:** 2024
+The build retrieves geographic coverage from `GET /api/v1/geography/departments-municipalities` with the module parameter, then requests group-level counts using `POST /api/v1/structural/general` with `module`, `variables: ["ciiu_group"]`, and `variable_filters.municipality_ids`. Requests are batched in groups of 50 with a one-second pause between batches. Geographic and industry codes remain strings. Returned counts are validated against the geography totals; unavailable results are not reconstructed.
 
-**Original records:** 1,024,548
+| Metric | Validated API snapshot |
+|---|---:|
+| Module universe | 1,058,881 |
+| Geography endpoint areas | 1,122 |
+| Areas with reported totals | 1,052 |
+| Areas with usable industry counts | 1,049 |
+| Areas without usable industry counts | 73 |
+| Economic units in geography totals | 1,057,727 |
+| Units in three areas with unavailable industry breakdowns | 90 |
+| Retrieved economic units | 1,057,637 |
+| Unique area-industry combinations | 50,149 |
+| Reported industry groups | 240 |
+| Selectable classified groups | 237 |
 
-**Original columns:** 79
+The three areas with reported totals but unavailable industry breakdowns are Villagómez (25871), San José de Miranda (68684), and Tarapacá (91798), each with 30 units. The other 70 areas lack reported totals. Geographic coverage is 93.49% of the 1,122 features; retrieved units represent approximately 99.88% of the module universe. These denominators are distinct.
 
-**Geographic coverage:** 1,112 geographic areas
+**Purpose:** Measure reported economic units, industry density, location quotient and market attractiveness. Counts are historical, not a current business register, and do not establish demand, profitability or the absence of competitors. Geographic coverage includes non-municipal areas. The API may change or become unavailable; counts are a validated development snapshot, not guaranteed future results.
 
-**Industry coverage:** 222 industry groups
-
-**Purpose:**
-
-- Measure the number of economic units by municipality.
-- Identify industry concentration.
-- Analyze local business structures.
-- Calculate industry density.
-- Calculate location quotients.
-- Support market attractiveness analysis.
-
-**Transformations:**
-
-- Convert the original CSV file into Parquet format.
-- Preserve geographic and industry codes as strings.
-- Aggregate economic units by municipality and CIIU group.
-- Validate geographic and industry relationships.
-- Preserve unmatched industry codes using separate
-  classification labels.
-
-**Final database records:** 23,624
-
-**Limitations:**
-
-- The dataset represents a historical economic census.
-- It does not provide real-time business information.
-- Economic units are not necessarily equivalent to
-  formally registered companies.
-- Business counts do not directly measure profitability,
-  market demand, or business survival.
-- Geographic coverage includes non-municipal areas.
-- The public microdata should not be assumed to represent
-  every economic unit in Colombia.
-
-**Distribution:**
-
-The original census microdata and its Parquet equivalent
-are excluded from Git version control. Users must obtain
-the source dataset directly from DANE.
-
+**Historical alternative:** The original anonymized CSV (https://microdatos.dane.gov.co/index.php/catalog/917) contained 1,024,548 records, 79 columns, 1,112 geographic areas and 222 industry groups. It was converted losslessly to `db/data/cenu_2024.parquet` and aggregated into 23,624 combinations. These figures describe a different source pathway and should not be treated as equivalent to the API module. Neither raw census file nor the historical aggregate is tracked in Git. The default API build requires none of them.
 
 ### 2.2 Municipal Population Projections
 
@@ -197,13 +169,13 @@ https://www.dane.gov.co/index.php/sistema-estadistico-nacional-sen/normas-y-esta
 
 **Official industry groups:** 246
 
-**Additional unmatched classifications:** 2
+**Additional unmatched classifications:** 3
 
-**Final database records:** 248
+**Final database records:** 249
 
 **Limitations:**
 
-- Two industry codes in the economic census do not match
+- Three industry codes in the API results do not match
   the selected official classification dictionary.
 - These codes are preserved as unclassified records.
 - English translations are unofficial and have not been
@@ -411,13 +383,10 @@ Market Attractiveness Index (MAI) across Colombia.
 
 **Data integration and validation:**
 
-- Geographic features are matched with analytical records
-  using five-character DIVIPOLA municipality codes.
-- All 1,112 eligible analytical municipalities were matched.
-- Geographic coverage: 100%.
-- Missing analytical municipalities: 0.
-- Ten additional geographic features are excluded because
-  they fall outside the analytical dataset.
+- Match geographic features using five-character DIVIPOLA codes.
+- All 1,049 eligible analytical areas match the boundary dataset.
+- 73 of 1,122 features lack usable analytical coverage and are displayed in gray.
+- National geographic coverage is approximately 93.5%; all eligible areas match a feature.
 
 **Transformations:**
 
@@ -464,7 +433,7 @@ The translation file contains:
 The original Spanish descriptions are preserved alongside
 their English translations.
 
-**Translation records:** 248
+**Translation records:** 248 in the maintained CSV; 249 final database labels including dynamically generated unmatched placeholders.
 
 **Missing English translations:** 0
 
@@ -491,11 +460,11 @@ The database contains eight interconnected tables.
 | municipalities | Municipal geographic reference information | 1,123 |
 | population | Annual population estimates and projections | 84,225 |
 | value_added | Annual municipal economic activity | 15,722 |
-| industries | Industry classifications and translations | 248 |
-| business_statistics | Economic units by municipality and industry | 23,624 |
+| industries | Industry classifications and translations | 249 |
+| business_statistics | Economic units by municipality and industry | 50,149 |
 | municipal_poverty | Municipal multidimensional poverty indicators | 1,122 |
 | department_indicators | Regional socioeconomic and labor indicators | 120 |
-| **Total** | | **126,217** |
+| **Total** | | **152,743** |
 
 The database is generated locally and is not committed
 to the GitHub repository.
@@ -517,13 +486,7 @@ data consistency and integrity.
 
 ### 5.1 Record Count Validation
 
-Record counts are compared before and after transformations
-and joins to identify unexpected record loss or duplication.
-
-The original economic census contains 1,024,548 economic units.
-
-After aggregation and integration with the industry
-classification table, the total remains 1,024,548.
+The API build reconciles 1,057,727 units from geography totals less 90 units in three areas without usable industry breakdowns, yielding 1,057,637 units across 50,149 unique combinations. No duplicate combinations or null counts were observed. Two retrieval runs produced identical results during development. The earlier microdata build preserved 1,024,548 units; it is a separate historical benchmark.
 
 ### 5.2 Geographic Relationship Validation
 
@@ -537,8 +500,8 @@ All seven database relationship checks passed.
 | Municipalities → Departments | 1,123 | 1,123 | 0 |
 | Population → Municipalities | 84,225 | 84,225 | 0 |
 | Value Added → Municipalities | 15,722 | 15,722 | 0 |
-| Business Statistics → Municipalities | 23,624 | 23,624 | 0 |
-| Business Statistics → Industries | 23,624 | 23,624 | 0 |
+| Business Statistics → Municipalities | 50,149 | 50,149 | 0 |
+| Business Statistics → Industries | 50,149 | 50,149 | 0 |
 | Municipal Poverty → Municipalities | 1,122 | 1,122 | 0 |
 | Department Indicators → Departments | 120 | 120 | 0 |
 
@@ -550,23 +513,14 @@ coverage across every dataset.
 
 ### 5.3 Unmatched Industry Codes
 
-Two industry codes from the economic census did not match
-the selected official CIIU classification dictionary.
-
 | Industry code | Economic units |
 |---|---:|
-| 350 | 3 |
-| 7x0 | 24 |
-| **Total** | **27** |
+| 0x0 | 1 |
+| 350 | 20 |
+| 7x0 | 61 |
+| **Total** | **82** |
 
-Instead of removing these records, separate placeholder
-classifications were created.
-
-These records are retained in overall economic unit totals
-but are excluded from standard industry selection options.
-
-This approach preserves the original economic census totals
-without assigning unsupported industry descriptions.
+Placeholder classifications preserve these counts in overall totals without assigning unsupported official descriptions. They are excluded from selectable industries.
 
 ### 5.4 Missing Values
 
@@ -583,7 +537,7 @@ or municipal poverty datasets.
 
 Missing socioeconomic information is preserved as missing rather than automatically replaced with zero.
 
-When a municipality has no matching economic census records for the selected CIIU group, industry-specific economic unit counts, industry density, and location quotients are represented as zero for analytical purposes.
+When an eligible area has no matching API records for the selected CIIU group, industry-specific economic unit counts, industry density, and location quotients are represented as zero for analytical purposes.
 
 These zero values indicate the absence of observed economic units in the available census data, not necessarily the absence of the economic activity in the municipality.
 
@@ -595,30 +549,11 @@ The English translation process was validated by checking:
 - Unique industry codes.
 - Missing English descriptions.
 
-All 248 industry classification records were preserved,
-with no missing English translations.
+All 249 final industry classification records have English labels, including generated placeholder labels.
 
 ### 5.6 Database Reproducibility
 
-The database was successfully rebuilt on December 4, 2026, following the removal of the census microdata from Git history.
-
-An additional database rebuild was successfully completed on December 8, 2026, as part of the final application validation process.
-
-Both rebuilds reproduced:
-
-- Eight database tables.
-- 126,217 database records.
-- 1,024,548 economic units.
-- 248 industry classifications.
-- Seven successful relationship checks.
-
-The application was also successfully tested without access to the original census microdata, using the previously generated DuckDB database.
-
-When the original census dataset is unavailable, the independent Python verification is reported as not performed.
-
-These results confirm consistent database record counts and relationship validation using the locally available source files.
-
-Reproduction from a completely new installation has not yet been independently tested.
+The latest local API build completed successfully with eight tables, 152,743 database records, 1,057,637 economic units, 249 industry classifications and seven successful relationship checks. The verification snapshot is generated alongside the database. The original microdata workflow was previously reproduced in a fresh Windows clone (see Section 8.1). A fresh Linux/Render build of the final API workflow remains untested.
 
 ## 6. Data Attribution and Redistribution
 
@@ -646,7 +581,7 @@ As a precaution:
 - The generated DuckDB database is excluded from Git version control.
 - Historical references to the census Parquet file were removed
   from the repository's reachable Git history.
-- Users must obtain the original census dataset directly from DANE.
+- The default API build does not require original census microdata; users choosing the historical raw pathway must obtain it directly from DANE.
 
 The Git history cleanup does not guarantee the removal of
 previously downloaded copies or cached historical objects.
@@ -669,7 +604,7 @@ These outputs are analytical transformations of the original datasets.
 
 The GitHub repository is publicly accessible to comply with the academic project requirements. However, the original economic census microdata, its Parquet equivalent, and the generated DuckDB database are excluded from version control.
 
-Permission to publicly distribute census-derived aggregates remains subject to verification before public application deployment.
+The default workflow retrieves publicly displayed aggregate statistics directly from the DANE results API rather than distributing a census extract through GitHub. Public accessibility is not confirmation of permission to reuse, redistribute or process the results externally. A clarification request has been sent to DANE; permission remains unresolved and should be confirmed before public deployment. The historical aggregate and verification snapshot are also excluded from Git tracking.
 
 The application also uses OpenRouter to generate AI-assisted interpretations of selected analytical indicators. Original census microdata is not included in AI prompts. Applicable conditions for sharing derived analytical information with external AI services must also be considered.
 
@@ -707,96 +642,22 @@ analysis, and professional judgment.
 
 ## 8. Data Acquisition and Reproducibility
 
-The following instructions explain how to prepare the
-source datasets and construct the database locally.
-
-### Step 1 — Clone the Repository
+### Default API workflow
 
 ```bash
 git clone https://github.com/antoniollanoa/colombia-atlas-ai.git
 cd colombia-atlas-ai
-```
-
-The GitHub repository is publicly accessible. The original economic census microdata must be obtained directly from DANE.
-
-
-### Step 2 — Install Project Dependencies
-
-The project uses `uv` for Python dependency management.
-
-From the project root directory, run:
-
-```bash
 uv sync --locked
+uv run python db/build.py
 ```
 
-
-### Step 3 — Obtain the Source Datasets
-
-Download the seven official datasets from the DANE
-publication pages listed in Section 2.
-
-Use the original filenames and reference periods listed
-in Section 2.8 to identify the appropriate files.
-
-The official publication pages may contain newer versions.
-Use the documented versions to reproduce the current database.
-
-If a required source version is no longer available,
-contact DANE or consult its official historical publications.
-
-
-### Step 4 — Prepare the Data Directory
-
-Place the source files inside:
+The six supporting Excel files, translation CSV and GeoJSON are currently maintained in the repository. If missing, obtain the documented versions from the official pages in Section 2 and use the standardized filenames in Section 2.8. The default build requires internet access to the DANE API but does not require census microdata or an OpenRouter key.
 
 ```text
-db/data/
-```
-
-Rename the Excel files using the standardized filenames
-listed in Section 2.8.
-
-The English industry translation file is maintained
-as part of the project.
-
-
-### Step 5 — Convert the Economic Census Dataset
-
-After downloading and extracting the original census
-dataset, place the following file inside `db/data/`:
-
-```text
-base_anonimizada_categoricas.csv
-```
-
-From the project root directory, run:
-
-```bash
-uv run python -c "import polars as pl; pl.scan_csv('db/data/base_anonimizada_categoricas.csv', infer_schema=False).sink_parquet('db/data/cenu_2024.parquet', compression='zstd')"
-```
-
-This command:
-
-- Reads the original census CSV.
-- Preserves column values as strings.
-- Preserves leading zeros in geographic and industry codes.
-- Converts the dataset into Parquet format.
-- Applies Zstandard compression.
-
-Neither the original CSV nor its Parquet equivalent
-should be committed to the repository.
-
-
-### Step 6 — Verify the Data Directory
-
-Before constructing the database, confirm that the
-following files are available:
-
 db/
 ├── build.py
+├── cenu_api.py
 └── data/
-    ├── cenu_2024.parquet
     ├── ciiu.xlsx
     ├── department_labor.xls
     ├── department_poverty.xlsx
@@ -805,51 +666,23 @@ db/
     ├── municipality_boundaries.geojson
     ├── population.xlsx
     └── value_added.xlsx
+```
 
-The municipality boundary file is required for the application's interactive geographic visualization. Its source, attribution, and geographic coverage are documented in Section 2.9.
+Generated files: `db/database.duckdb` and `db/data/verification_source.parquet`. Both remain untracked. Review the build output against the latest snapshot: 8 tables, 152,743 rows, 1,057,637 economic units, 50,149 business statistics rows, 249 industry classifications, zero missing English labels and 7/7 relationship checks. Future API revisions may change counts; investigate differences rather than assuming failure or success solely from historical totals.
 
-The geographic boundary and English industry translation files are maintained as part of the project.
+Launch with `uv run python -m marimo run colombia_atlas.py`. For planned Render deployment, see README. Public deployment and external processing permissions remain unresolved.
 
-The original census CSV may also remain locally in the
-data directory, but it is not required after conversion.
+### Historical raw pathway (optional)
 
-
-### Step 7 — Construct the Database
-
-From the project root directory, run:
+Obtain the original CSV directly from DANE and place it in `db/data/`. Convert it with:
 
 ```bash
-uv run python db/build.py
+uv run python -c "import polars as pl; pl.scan_csv('db/data/base_anonimizada_categoricas.csv', infer_schema=False).sink_parquet('db/data/cenu_2024.parquet', compression='zstd')"
 ```
 
-The script generates:
+Set `CENU_DATA_SOURCE=raw` in the shell environment before running the build to select the historical source. Set it to `api` (or remove the override) to return to the default. Neither census file should be committed.
 
-```text
-db/database.duckdb
-```
-
-
-### Step 8 — Validate the Database
-
-Review the validation results displayed in the terminal.
-
-Using the documented source versions, the expected
-results are:
-
-| Validation metric | Expected result |
-|---|---:|
-| Database tables | 8 |
-| Total database records | 126,217 |
-| Economic units | 1,024,548 |
-| Business statistics records | 23,624 |
-| Industry classifications | 248 |
-| Missing English translations | 0 |
-| Successful relationship checks | 7/7 |
-
-If the results differ, verify the source dataset versions,
-filenames, and data transformations before continuing.
-
-### 8.1 Fresh Installation and Reproducibility Validation
+### 8.1 Historical Fresh Installation and Reproducibility Validation (microdata workflow)
 
 On December 8, 2026, a reproducibility test was conducted using a fresh clone of the public GitHub repository in a separate local directory.
 
@@ -884,7 +717,7 @@ These results demonstrate that the documented installation and database construc
 
 **Validation limitations:** The test reused a previously downloaded official DANE census CSV rather than downloading it again. It was conducted on the developer's computer in an isolated project directory, not on an independent computer. Individual database values were not exhaustively compared. Live AI responses, Linux deployment compatibility, and data redistribution permissions were outside the scope of this test.
 
-### 8.2 Alternative Database Construction Pathway
+### 8.2 Historical Aggregate Construction Pathway
 
 To reduce deployment storage and processing requirements, an alternative database construction pathway was developed using aggregated economic census statistics.
 
@@ -894,7 +727,7 @@ The `business_statistics.parquet` file contains three columns:
 - `ciiu_group`
 - `economic_units`
 
-The database construction script prioritizes the original census dataset when available. If the original dataset is unavailable, it can use the aggregated statistics instead. If neither dataset is available, the script raises an informative error.
+The current build defaults to the API. Set `CENU_DATA_SOURCE=aggregated` to explicitly select the historical aggregate file, or `raw` for the original Parquet. The historical equivalence test below predates the API migration.
 
 #### Validation Results
 
@@ -918,12 +751,25 @@ The application was also tested without the original census dataset, confirming 
 
 #### Limitations
 
-The independent verification against the original census requires access to the original microdata. When this dataset is unavailable, the application reports that the verification was not performed.
+The current verification compares SQL totals against a Python sum from the generated verification snapshot. It does not independently validate the original census or API publication. A missing snapshot results in verification not performed.
 
 The aggregated dataset remains excluded from Git tracking pending clarification of redistribution conditions. Technical equivalence does not establish authorization for public distribution.
 
 Testing was conducted locally on Windows. Production deployment on Render has not yet been validated.
 
+
+## 9. Final Market Attractiveness Index Methodology
+
+| Indicator | Default weight | Transformation before min-max scaling |
+|---|---:|---|
+| Population (2024) | 25% | ln(x) |
+| Projected population growth (2024–2030) | 15% | None |
+| Value added per capita (2024) | 20% | ln(x) |
+| Industry density per 10,000 residents | 10% | ln(1 + x) |
+| Location quotient | 15% | ln(1 + x) |
+| Multidimensional poverty (2018) | 15% | None; reverse score |
+
+Industry density is reported industry units divided by 2024 population times 10,000. LQ is the local industry share divided by the industry share across covered areas. For each transformed indicator, the score is 100 × (value − minimum) / (maximum − minimum), using all eligible areas. Poverty is scored as 100 minus its normalized value. Constant indicators receive 50 except all-zero industry density or LQ, which receive zero. MAI is the weighted sum of the six scores. Raw values remain unchanged. Departmental indicators are contextual only. Logarithms reduce the influence of extreme values but do not remove all outlier sensitivity. The index is a subjective screening framework, not a validated predictor of demand or profit.
 
 ---
 
@@ -939,4 +785,4 @@ Testing was conducted locally on Windows. Production deployment on Render has no
 
 **Primary data provider:** DANE, Colombia
 
-**Last updated:** December 8, 2026
+**Last updated:** December 9, 2026

@@ -3,6 +3,8 @@ from pathlib import Path
 
 import duckdb
 import polars as pl
+import os
+from cenu_api import fetch_business_statistics
 
 
 # ============================================================
@@ -12,6 +14,10 @@ import polars as pl
 DB_DIR = Path(__file__).resolve().parent
 DATA_DIR = DB_DIR / "data"
 DB_PATH = DB_DIR / "database.duckdb"
+
+verification_source_path = DATA_DIR / "verification_source.parquet"
+
+verification_source_path.unlink(missing_ok=True)
 
 con = duckdb.connect(str(DB_PATH))
 
@@ -277,8 +283,24 @@ print(industries.head(5))
 cenu_path = DATA_DIR / "cenu_2024.parquet"
 aggregated_path = DATA_DIR / "business_statistics.parquet"
 
-if cenu_path.exists():
+data_source = os.environ.get("CENU_DATA_SOURCE", "api")
+
+original_cenu_records = None
+
+if data_source == "api":
+
+    print("Data source: Official DANE API")
+
+    business_statistics = fetch_business_statistics()
+
+elif data_source == "original":
+
     print("Data source: Original CENU dataset")
+
+    if not cenu_path.exists():
+        raise FileNotFoundError(
+            "Original CENU dataset not found."
+        )
 
     cenu = pl.scan_parquet(cenu_path)
 
@@ -293,21 +315,39 @@ if cenu_path.exists():
         pl.len()
     ).collect().item()
 
-elif aggregated_path.exists():
+elif data_source == "aggregated":
+
     print("Data source: Aggregated CENU statistics")
+
+    if not aggregated_path.exists():
+        raise FileNotFoundError(
+            "Aggregated CENU dataset not found."
+        )
 
     business_statistics = pl.read_parquet(aggregated_path)
 
-    original_cenu_records = None
-
 else:
-    raise FileNotFoundError(
-        "No census dataset available. "
-        "Provide cenu_2024.parquet or "
-        "business_statistics.parquet in db/data/."
+
+    raise ValueError(
+        "Invalid CENU_DATA_SOURCE. "
+        "Choose api, original, or aggregated."
     )
 
-con.register("business_statistics_source", business_statistics)
+# Validate business statistics before database construction
+
+assert business_statistics.height > 0
+
+assert business_statistics.select(
+    "municipality_code",
+    "ciiu_group"
+).unique().height == business_statistics.height
+
+# Create the business statistics table
+
+con.register(
+    "business_statistics_source",
+    business_statistics
+)
 
 con.execute("""
     CREATE OR REPLACE TABLE business_statistics AS
@@ -316,34 +356,60 @@ con.execute("""
 
 con.unregister("business_statistics_source")
 
+# Validate the stored database table
+
+stored_records = con.execute("""
+    SELECT COUNT(*)
+    FROM business_statistics
+""").fetchone()[0]
+
+stored_economic_units = con.execute("""
+    SELECT SUM(economic_units)
+    FROM business_statistics
+""").fetchone()[0]
+
+expected_records = business_statistics.height
+
+expected_economic_units = business_statistics[
+    "economic_units"
+].sum()
+
 print("\n--- BUSINESS STATISTICS ---")
 
+print("Data source:", data_source)
+
 if original_cenu_records is not None:
-    print("Original CENU records:",
-          original_cenu_records)
-else:
-    print("Original CENU records: Not available")
+    print("Original CENU records:", original_cenu_records)
 
-print("Business statistics records:",
-      business_statistics.height)
+print("DataFrame records:", expected_records)
+print("Database records:", stored_records)
 
-print("Total economic units:",
-      business_statistics["economic_units"].sum())
+print("DataFrame economic units:", expected_economic_units)
+print("Database economic units:", stored_economic_units)
 
-print("Geographic areas covered:",
+print("Geographic areas:",
       business_statistics["municipality_code"].n_unique())
 
-print("Industry groups covered:",
+print("Industry groups:",
       business_statistics["ciiu_group"].n_unique())
 
-print("Unique municipality-industry combinations:",
-      business_statistics.select(
-          pl.struct(
-              "municipality_code",
-              "ciiu_group"
-          ).n_unique()
-      ).item())
+print("Record difference:",
+      expected_records - stored_records)
 
+print("Economic unit difference:",
+      expected_economic_units - stored_economic_units)
+
+assert stored_records == expected_records
+
+assert stored_economic_units == expected_economic_units
+
+print("Business statistics successfully stored.")
+
+# Preserve source data for independent Python verification
+
+verification_source = business_statistics.with_columns(
+    pl.lit(data_source).alias("data_source")
+)
 
 # ============================================================
 # 9. VALIDATE INDUSTRY RELATIONSHIPS
@@ -736,15 +802,42 @@ industry_translations = industry_translations.select(
 )
 
 # Retrieve the existing industry table
+
 industries_original = con.execute("""
     SELECT * FROM industries
 """).pl()
 
 # Join the original descriptions with English translations
+
 industries_translated = industries_original.join(
     industry_translations,
     on="ciiu_group",
     how="left"
+)
+
+# Provide descriptions for unclassified industry codes
+
+industries_translated = industries_translated.with_columns(
+
+    pl.when(pl.col("ciiu_section") == "UNKNOWN")
+    .then(pl.lit("Unclassified"))
+    .otherwise(pl.col("section_name_en"))
+    .alias("section_name_en"),
+
+    pl.when(pl.col("ciiu_section") == "UNKNOWN")
+    .then(pl.lit("Unclassified"))
+    .otherwise(pl.col("division_name_en"))
+    .alias("division_name_en"),
+
+    pl.when(pl.col("ciiu_section") == "UNKNOWN")
+    .then(
+        pl.concat_str([
+            pl.lit("Unmatched CIIU group "),
+            pl.col("ciiu_group")
+        ])
+    )
+    .otherwise(pl.col("group_name_en"))
+    .alias("group_name_en")
 )
 
 print("\n--- ENGLISH INDUSTRY TRANSLATIONS ---")
@@ -756,14 +849,27 @@ print("Missing translations:")
 print(industries_translated.null_count())
 
 # Validate the translations
-assert industries_translated.height == industries_original.height
-assert industries_translated["ciiu_group"].n_unique() == 248
 
-for column in ["section_name_en", "division_name_en", "group_name_en"]:
+assert industries_translated.height == industries_original.height
+
+assert (
+    industries_translated["ciiu_group"].n_unique()
+    == industries_original.height
+)
+
+for column in [
+    "section_name_en",
+    "division_name_en",
+    "group_name_en"
+]:
     assert industries_translated[column].null_count() == 0
 
 # Update the database table
-con.register("industries_translated_source", industries_translated)
+
+con.register(
+    "industries_translated_source",
+    industries_translated
+)
 
 con.execute("""
     CREATE OR REPLACE TABLE industries AS
@@ -817,6 +923,9 @@ for source_table, reference_table, key in relationships:
     print("Records after join:", records_after)
     print("Unmatched records:", unmatched_records)
 
+    assert records_before == records_after
+    assert unmatched_records == 0   
+
 
 # Identify missing departmental labor indicators
 print("\nDepartments with missing labor indicators:")
@@ -831,6 +940,28 @@ print(con.execute("""
     WHERE i.unemployment_rate IS NULL
     GROUP BY d.state_name
 """).fetchall())
+
+# Save the verification source after successful validation
+
+verification_source_path = DATA_DIR / "verification_source.parquet"
+
+verification_source.write_parquet(
+    verification_source_path,
+    compression="zstd"
+)
+
+print("\n--- VERIFICATION SOURCE ---")
+
+print("Data source:", data_source)
+
+print("Verification records:", verification_source.height)
+
+print(
+    "Verification economic units:",
+    verification_source["economic_units"].sum()
+)
+
+print("Verification file:", verification_source_path)
 
 # ============================================================
 # 19. DATABASE SUMMARY

@@ -15,9 +15,9 @@ Colombia Atlas AI combines economic analysis, interactive visualizations, a cust
 | Metric | Coverage |
 |---|---:|
 | Official DANE datasets | 7 |
-| Economic census records analyzed | 1,024,548 |
-| Municipal geographic areas analyzed | 1,112 |
-| Selectable economic activity groups | 220 |
+| Economic units reported by the CENU API | 1,057,637 |
+| Municipal geographic areas analyzed | 1,049 |
+| Selectable economic activity groups | 237 |
 | Relational database tables | 8 |
 | AI-powered functionalities | 3 |
 | Supported languages | English and Spanish |
@@ -164,6 +164,12 @@ The application uses historical data and population projections, not real-time m
 
 Industry concentration does not necessarily indicate unmet demand, and the MAI does not guarantee business success.
 
+## Final Implementation and MAI Methodology
+
+The original plan above is preserved as a historical proposal. During development, the default census source changed from local microdata to the official DANE CENU results API (`sectoral_reference_2023`). The validated API build covers 1,049 eligible areas and 237 selectable CIIU groups. The 73 geographic features without usable industry data are shown in gray, not assigned zero MAI scores.
+
+The final MAI retains the six original default weights. Population (25%) and value added per capita (20%) use natural logarithms; industry density (10%) and location quotient (15%) use ln(1 + x). Projected population growth (15%) and multidimensional poverty (15%) remain linear. Each transformed indicator is min-max normalized to 0–100 across eligible areas; poverty is reverse-scored. Constant indicators receive 50, except industry density or LQ that is zero everywhere, which receives zero. The weighted sum produces the MAI. Raw displayed values are unchanged. Logarithms reduce, but do not eliminate, outlier influence. Scores are relative to the selected industry and weights, not probabilities of success.
+
 ## How to Use It
 
 ### Access the Application
@@ -198,7 +204,7 @@ Industry concentration does not necessarily indicate unmet demand, and the MAI d
 
 3. Obtain the required datasets by following the instructions in [DATA_SOURCES.md](DATA_SOURCES.md).
 
-   The original CENU dataset is not distributed through this repository.
+   The default build retrieves published aggregate CENU statistics directly from the DANE API. No census microdata download is required. Internet access and the six supporting Excel files are required.
 
 4. Build the DuckDB database:
 
@@ -223,6 +229,15 @@ Industry concentration does not necessarily indicate unmet demand, and the MAI d
    The application will open in your web browser.
 
 The analytical features remain available without an API key. However, the AI Business Advisor, AI Chatbot, and AI Industry Finder require a valid OpenRouter API key.
+
+### Render Deployment (planned configuration)
+
+- Runtime: Python; branch: `main`; root directory: repository root.
+- Build command: `uv sync --frozen && uv run python db/build.py`
+- Start command: `uv run marimo run colombia_atlas.py --host 0.0.0.0 --port $PORT --headless`
+- Environment variables: `PYTHON_VERSION=3.14.7` and `OPENROUTER_API_KEY` (secret, optional for non-AI features).
+
+The default build requires outbound access to the DANE API. Render runtime availability, memory usage, live functionality and data reuse permissions remain to be confirmed before public deployment. The local run instructions remain the fallback.
 
 ### Using the Application
 
@@ -288,107 +303,52 @@ A business owner from Cali in the air conditioning industry will test the applic
 
 ### Independent Verification
 
-To verify the accuracy of the economic unit counts, I implemented two independent calculations using different data representations and computational approaches.
-
-- **SQL approach:** Calculate the total number of economic units for the selected CIIU group using the aggregated `business_statistics` table in DuckDB.
-- **Python approach:** Independently count the original economic census records for the same CIIU group using Polars and the original CENU dataset, without relying on the aggregated database table.
-
-### SQL Calculation
+The default API build saves the retrieved aggregate records to `db/data/verification_source.parquet` before they are used for application verification. SQL sums the selected industry's economic units from DuckDB, while Python independently loops through the saved source records and sums matching counts. Neither calculation uses the other's result.
 
 ```python
 verification_sql_df = con.sql(
-    """
-    SELECT
-        SUM(economic_units) AS total_economic_units
-    FROM business_statistics
-    WHERE ciiu_group = ?
-    """,
+    """SELECT SUM(economic_units) AS total_economic_units
+       FROM business_statistics WHERE ciiu_group = ?""",
     params=[selected_ciiu_group]
 ).pl()
 ```
 
-The query sums the economic units across all geographic areas for the selected economic activity. Parameter binding allows the selected CIIU group to be passed safely into the SQL query.
-
-### Independent Python Calculation
-
 ```python
-verification_path = Path("db/data/cenu_2024.parquet")
-
+verification_path = Path("db/data/verification_source.parquet")
 if verification_path.exists():
-    verification_cenu = pl.scan_parquet(verification_path)
-
-    verification_python_total = (
-        verification_cenu
-        .filter(pl.col("ciiu_group") == selected_ciiu_group)
-        .select(pl.len())
-        .collect()
-        .item()
-    )
+    verification_source_df = pl.read_parquet(verification_path)
+    verification_python_total = 0
+    for _record in verification_source_df.iter_rows(named=True):
+        if _record["ciiu_group"] == selected_ciiu_group:
+            verification_python_total += _record["economic_units"]
 else:
-    verification_cenu = None
     verification_python_total = None
 ```
 
-The Python calculation reads the original census records, filters them by the selected CIIU group, and counts the matching observations.
+| CIIU group | SQL | Python | Difference |
+|---|---:|---:|---:|
+| 411 | 2,437 | 2,437 | 0 |
+| 432 | 463 | 463 | 0 |
 
-Because this calculation does not use the aggregated DuckDB table, it provides an independent check of the data aggregation process.
-
-### Verification Results
-
-The verification was successfully tested using different economic activities.
-
-| CIIU Group | SQL Result | Python Result | Difference | Status |
-|---|---:|---:|---:|---:|
-| 432 | 396 | 396 | 0 | Passed |
-| 024 | 102 | 102 | 0 | Passed |
-
-Both approaches produced identical results for the tested economic activities.
-
-The verification is reactive, meaning that it automatically recalculates when the user selects a different CIIU group.
-
-If the original CENU dataset is unavailable, the application reports that verification was not performed rather than incorrectly reporting a successful result.
+The check recalculates when the industry changes. A missing verification snapshot is reported as not performed. This checks consistency between two computational approaches using the same retrieved data, not independent validation of DANE's published counts. Rebuild the database and snapshot together.
 
 ### Additional Data Quality Checks
 
-Beyond the independent verification, I implemented additional validation checks during database construction and application development.
-
-| Validation | Result |
-|---|---|
-| Original CENU records | 1,024,548 |
-| Economic units after aggregation | 1,024,548 |
-| Economic units lost during aggregation | 0 |
-| Unique municipality-industry combinations | 23,624 |
-| Duplicate municipality-industry combinations | 0 |
-| Database relationship checks passed | 7 of 7 |
-| Unmatched records in final relationship checks | 0 |
-| Missing English industry translations | 0 |
+| Validation | Latest validated API build |
+|---|---:|
+| Economic units | 1,057,637 |
+| Unique area-industry combinations | 50,149 |
+| Duplicate combinations | 0 |
+| Eligible areas | 1,049 |
+| Relationship checks passed | 7/7 |
+| Unmatched records after placeholder classifications | 0 |
+| Missing English industry labels | 0 |
 | Database tables | 8 |
-| Total database records | 126,217 |
+| Total database records | 152,743 |
 
-The database was also rebuilt successfully to confirm that the data preparation process is reproducible in the local development environment.
+The API build reconciled retrieved counts against the geography endpoint, excluding explicitly unavailable industry results. Missing socioeconomic values remain missing. The original microdata build was also reproduced in a fresh Windows clone on December 8, 2026; that historical test does not establish reproducibility of the final API build on Linux or Render. See [DATA_SOURCES.md](DATA_SOURCES.md) for details.
 
-Known missing values and classification limitations were retained and documented rather than replaced with unsupported estimates.
-
-### Verification Limitations
-
-These checks provide evidence that the economic census aggregation and database relationships are consistent. However, they do not guarantee that the original source data is free from errors or that the Market Attractiveness Index predicts business success.
-
-The MAI is a transparent, customizable analytical framework based on selected economic indicators and user-defined weights. Its results should be interpreted as relative measures of market attractiveness.
-
-All numerical calculations are performed using Python and SQL. The AI model is responsible for interpreting the calculated results rather than generating the underlying numerical indicators.
-
-Additional information about data validation, transformations, and limitations is available in [DATA_SOURCES.md](DATA_SOURCES.md).
-
-#### Reproducibility Validation
-
-A fresh installation test was completed on December 8, 2026, using a separate clone of the public GitHub repository.
-
-The application environment and database were successfully reconstructed, reproducing all eight database tables, 126,217 database records, and 1,024,548 economic units.
-
-All seven database relationship checks and all 18 application functionality tests passed. The application also reproduced previously calculated Market Attractiveness Index scores and remained operational without AI API credentials.
-
-Additional validation details and testing limitations are documented in [DATA_SOURCES.md](DATA_SOURCES.md).
-
+All underlying indicators and MAI calculations are computed using Python and SQL, not AI.
 
 ## Your SQL Join and Your AI Step
 
@@ -437,13 +397,13 @@ The query combines four analytical datasets:
 | `industry_density_df` | Industry economic units per 10,000 inhabitants |
 | `location_quotient_df` | Relative industry concentration |
 
-The `LEFT JOIN` operations preserve all 1,112 eligible municipal geographic areas, including those without observed economic units in the selected industry.
+The `LEFT JOIN` operations preserve all 1,049 eligible municipal geographic areas, including those without observed economic units in the selected industry.
 
-The `COALESCE` function replaces missing industry-specific results with zero when no matching economic units are observed in the census. This does not necessarily mean that the economic activity is absent from the municipality.
+The `COALESCE` function replaces missing industry-specific results with zero when no matching economic units are reported in the available API data. This does not necessarily mean that the economic activity is absent from the municipality.
 
 Parameter binding through `?` placeholders allows the application to dynamically filter the selected CIIU group without directly inserting user-controlled values into the SQL statement.
 
-The resulting dataset contains 1,112 rows and 12 columns. It provides the foundation for calculating the Market Attractiveness Index and generating market rankings.
+The resulting dataset contains 1,049 rows and 12 columns. It provides the foundation for calculating the Market Attractiveness Index and generating market rankings.
 
 **SQL reference:** [colombia_atlas.py](colombia_atlas.py), cell defining `mai_indicators_df`.
 
@@ -538,10 +498,10 @@ I applied this approach throughout the database construction process and rebuilt
 I verified that:
 
 - All eight database tables were successfully created.
-- The total number of economic units remained 1,024,548.
+- The original microdata build retained 1,024,548 economic units (historical validation, before the API migration).
 - All seven database relationship checks passed.
 - No unexpected records were lost during the validated joins.
-- The database contained 126,217 records across its eight tables.
+- The original microdata database contained 126,217 records across its eight tables.
 - Subsequent database rebuilds produced consistent table counts and validation results.
 
 ### What I Learned
@@ -552,7 +512,7 @@ I learned that understanding how DuckDB resolves table names is important when c
 
 It also reinforced the importance of independently reviewing AI-generated code, testing assumptions, and validating analytical results instead of relying exclusively on successful execution.
 
-**Code reference:** [db/build.py, lines 105–112](db/build.py#L105-L112), demonstrating explicit DataFrame registration and database table creation.
+**Code reference:** [db/build.py](db/build.py), demonstrating explicit DataFrame registration and database table creation.
 
 ## Going Further
 
@@ -566,7 +526,7 @@ One challenge entrepreneurs may face when using economic data is identifying the
 
 The AI Industry Finder allows users to describe their business in natural language and receive up to three relevant CIIU group recommendations, accompanied by explanations.
 
-The AI receives a structured list of 220 selectable economic activity groups. Its recommendations are validated against the available classifications to prevent unsupported industry codes from being presented to users.
+The AI receives a structured list of 237 selectable economic activity groups. Its recommendations are validated against the available classifications to prevent unsupported industry codes from being presented to users.
 
 The feature was tested using different business descriptions, including air conditioning services, restaurants, software development, fitness centers, and coffee production.
 
@@ -590,7 +550,7 @@ Its main functionalities include:
 - Highlighting the primary and comparison municipalities.
 - Support for comparisons between municipalities located in different departments.
 
-During development, I validated that all 1,112 geographic areas included in the market analysis could be matched to the geographic boundary dataset.
+During development, I validated that all 1,049 eligible areas could be matched to the 1,122 geographic features. The remaining 73 features are displayed in gray to indicate unavailable analytical coverage.
 
 The map complements the numerical rankings by helping users identify geographic patterns and explore potential markets spatially.
 
@@ -650,6 +610,10 @@ This improvement makes the application more accessible to its intended audience 
 | Bilingual Interface | Additional improvement | Implemented and locally tested |
 
 These additional functionalities extend Colombia Atlas AI beyond its original core requirements and contribute to a more accessible, interactive, and practical market intelligence platform.
+
+### Local AI Testing
+
+All three AI features were exercised locally. The HVAC example returned relevant CIIU suggestions and a structured market report. The report correctly distinguished industry concentration from demand, but incorrectly described Cali as larger than Medellín in one paragraph. Some industry terminology and paragraph spacing were imperfect. Chatbot testing was completed by the developer; its individual responses have not been independently reviewed. AI output must be checked against the displayed indicators.
 
 ### Future Development
 

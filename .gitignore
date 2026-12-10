@@ -245,3 +245,6 @@ db/data/base_anonimizada_categoricas.csv
 
 # Aggregated census data — pending redistribution clarification
 db/data/business_statistics.parquet
+
+# Generated verification source
+db/data/verification_source.parquet
