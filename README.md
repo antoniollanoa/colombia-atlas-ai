@@ -10,51 +10,6 @@ Colombia Atlas AI combines economic analysis, interactive visualizations, a cust
 **Course:** OIM6301 – Programming for Business Analytics  
 **Institution:** Babson College
 
-## Project at a Glance
-
-| Metric | Coverage |
-|---|---:|
-| Official DANE datasets | 7 |
-| Economic units reported by the CENU API | 1,057,637 |
-| Municipal geographic areas analyzed | 1,049 |
-| Selectable economic activity groups | 237 |
-| Relational database tables | 8 |
-| AI-powered functionalities | 3 |
-| Supported languages | English and Spanish |
-
-## Key Features
-
-- **Market Explorer:** Identify attractive markets through a customizable Market Attractiveness Index (MAI), interactive rankings, charts, and geographic visualizations.
-- **Municipality Profile:** Explore demographic, economic, business, and socioeconomic indicators.
-- **Municipality Comparison:** Compare two municipalities to evaluate their relative strengths and limitations.
-- **AI Business Advisor:** Generate personalized market intelligence reports grounded in economic data.
-- **AI Chatbot:** Ask follow-up questions and explore the implications of market indicators.
-- **AI Industry Finder:** Identify relevant CIIU economic activity classifications based on a business description.
-- **Bilingual Interface:** Explore the application in English or Spanish.
-
-## Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| Python | Application development and analytical calculations |
-| Polars | Data cleaning, transformation, and aggregation |
-| DuckDB and SQL | Relational database and analytical queries |
-| Marimo | Reactive and interactive application interface |
-| Altair | Interactive charts and geographic visualizations |
-| OpenRouter | Generative AI integration |
-| uv | Dependency and environment management |
-| GitHub | Version control and project documentation |
-
-## Data Sources
-
-The application uses official datasets from Colombia's National Administrative Department of Statistics (DANE).
-
-Detailed information about data acquisition, processing, coverage, attribution, and limitations is available in [DATA_SOURCES.md](DATA_SOURCES.md).
-
-**Disclaimer:** Colombia Atlas AI is a preliminary market research and decision-support tool. It does not predict business profitability, guarantee business success, or replace professional market research.
-
----
-
 ## The Plan
 
 ### Motivation and Target User
@@ -164,7 +119,7 @@ The application uses historical data and population projections, not real-time m
 
 Industry concentration does not necessarily indicate unmet demand, and the MAI does not guarantee business success.
 
-## Final Implementation and MAI Methodology
+### Final Implementation and MAI Methodology
 
 The original plan above is preserved as a historical proposal. During development, the default census source changed from local microdata to the official DANE CENU results API (`sectoral_reference_2023`). The validated API build covers 1,049 eligible areas and 237 selectable CIIU groups. The 73 geographic features without usable industry data are shown in gray, not assigned zero MAI scores.
 
@@ -350,6 +305,8 @@ else:
 | 411 | 2,437 | 2,437 | 0 |
 | 432 | 463 | 463 | 0 |
 
+**Verification code:** [SQL calculation and independent Python loop](colombia_atlas.py#L8730-L8769).
+
 The check recalculates when the industry changes. A missing verification snapshot is reported as not performed. This checks consistency between two computational approaches using the same retrieved data, not independent validation of DANE's published counts. Rebuild the database and snapshot together.
 
 ### Additional Data Quality Checks
@@ -425,7 +382,7 @@ Parameter binding through `?` placeholders allows the application to dynamically
 
 The resulting dataset contains 1,049 rows and 12 columns. It provides the foundation for calculating the Market Attractiveness Index and generating market rankings.
 
-**SQL reference:** [colombia_atlas.py](colombia_atlas.py), cell defining `mai_indicators_df`.
+**SQL references:** [Municipality and department table join](colombia_atlas.py#L7025-L7044) (`municipalities_df`) and [MAI analytical join](colombia_atlas.py#L8215-L8242) (`mai_indicators_df`).
 
 ### The AI Step
 
@@ -461,7 +418,7 @@ The AI model does not calculate the underlying economic indicators or determine 
 
 The purpose of AI is to make the analytical results easier to understand and help users identify relevant questions, potential opportunities, and areas requiring further investigation.
 
-**AI references:** [colombia_atlas.py](colombia_atlas.py), cells defining `ai_analytical_context`, `ai_system_prompt`, `ai_user_prompt`, and `generate_ai_report`.
+**AI references:** [Analytical context](colombia_atlas.py#L1194), [system prompt](colombia_atlas.py#L1238), [user prompt](colombia_atlas.py#L1511), and [OpenRouter request function](colombia_atlas.py#L1567-L1618).
 
 ### Why AI Adds Value
 
@@ -532,7 +489,7 @@ I learned that understanding how DuckDB resolves table names is important when c
 
 It also reinforced the importance of independently reviewing AI-generated code, testing assumptions, and validating analytical results instead of relying exclusively on successful execution.
 
-**Code reference:** [db/build.py](db/build.py), demonstrating explicit DataFrame registration and database table creation.
+**Code reference:** [db/build.py](db/build.py), search for `con.register("population_source", population)` in the population table construction section.
 
 ## Going Further
 
@@ -646,3 +603,48 @@ Potential future improvements include:
 - Allowing users to export personalized market intelligence reports.
 
 These improvements remain outside the scope of the current implementation.
+
+---
+
+## Project at a Glance
+
+| Metric | Coverage |
+|---|---:|
+| Official DANE datasets | 7 |
+| Economic units reported by the CENU API | 1,057,637 |
+| Municipal geographic areas analyzed | 1,049 |
+| Selectable economic activity groups | 237 |
+| Relational database tables | 8 |
+| AI-powered functionalities | 3 |
+| Supported languages | English and Spanish |
+
+## Key Features
+
+- **Market Explorer:** Identify attractive markets through a customizable Market Attractiveness Index (MAI), interactive rankings, charts, and geographic visualizations.
+- **Municipality Profile:** Explore demographic, economic, business, and socioeconomic indicators.
+- **Municipality Comparison:** Compare two municipalities to evaluate their relative strengths and limitations.
+- **AI Business Advisor:** Generate personalized market intelligence reports grounded in economic data.
+- **AI Chatbot:** Ask follow-up questions and explore the implications of market indicators.
+- **AI Industry Finder:** Identify relevant CIIU economic activity classifications based on a business description.
+- **Bilingual Interface:** Explore the application in English or Spanish.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Application development and analytical calculations |
+| Polars | Data cleaning, transformation, and aggregation |
+| DuckDB and SQL | Relational database and analytical queries |
+| Marimo | Reactive and interactive application interface |
+| Altair | Interactive charts and geographic visualizations |
+| OpenRouter | Generative AI integration |
+| uv | Dependency and environment management |
+| GitHub | Version control and project documentation |
+
+## Data Sources
+
+The application uses official datasets from Colombia's National Administrative Department of Statistics (DANE).
+
+Detailed information about data acquisition, processing, coverage, attribution, and limitations is available in [DATA_SOURCES.md](DATA_SOURCES.md).
+
+**Disclaimer:** Colombia Atlas AI is a preliminary market research and decision-support tool. It does not predict business profitability, guarantee business success, or replace professional market research.
