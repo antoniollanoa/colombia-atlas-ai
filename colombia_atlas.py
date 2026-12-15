@@ -90,9 +90,23 @@ def _(header_description, header_source, header_tagline, mo, translate):
             letter-spacing: -1.5px;
             line-height: 1.15;
             margin: 0 0 14px 0;
-        ">
+            ">
+        <span style="
+            display: inline-block;
+            width: 54px;
+            height: 36px;
+            margin-right: 12px;
+            vertical-align: middle;
+            border-radius: 4px;
+            background: linear-gradient(
+                to bottom,
+                #FCD116 0% 50%,
+                #003893 50% 75%,
+                #CE1126 75% 100%
+            );
+             "></span>
             Colombia Atlas AI
-        </h1>
+        </h1>   
 
         <h3 style="
             color: #D4A72C;
@@ -114,9 +128,14 @@ def _(header_description, header_source, header_tagline, mo, translate):
         </p>
 
         <div style="
-            background-color: #D4A72C;
-            width: 65px;
-            height: 3px;
+            background: linear-gradient(
+                to right,
+                #FCD116 0% 50%,
+                #003893 50% 75%,
+                #CE1126 75% 100%
+            );
+            width: 90px;
+            height: 4px;
             border-radius: 2px;
             margin-bottom: 18px;
         "></div>
@@ -6768,17 +6787,36 @@ def _(mo, translate):
         ">
 
             <div style="
-                height: 3px;
-                background-color: #D4A72C;
+                height: 4px;
+                background: linear-gradient(
+                    to right,
+                    #FCD116 0% 50%,
+                    #003893 50% 75%,
+                    #CE1126 75% 100%
+                );
                 border-radius: 2px;
                 margin-bottom: 22px;
             "></div>
 
-            <div style="
+                        <div style="
                 font-size: 23px;
                 font-weight: 700;
                 margin-bottom: 6px;
             ">
+                <span style="
+                    display: inline-block;
+                    width: 33px;
+                    height: 22px;
+                    margin-right: 8px;
+                    vertical-align: middle;
+                    border-radius: 3px;
+                    background: linear-gradient(
+                        to bottom,
+                        #FCD116 0% 50%,
+                        #003893 50% 75%,
+                        #CE1126 75% 100%
+                    );
+                "></span>
                 Colombia Atlas AI
             </div>
 
