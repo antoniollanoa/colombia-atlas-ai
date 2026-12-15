@@ -553,7 +553,7 @@ All 249 final industry classification records have English labels, including gen
 
 ### 5.6 Database Reproducibility
 
-The latest local API build completed successfully with eight tables, 152,743 database records, 1,057,637 economic units, 249 industry classifications and seven successful relationship checks. The verification snapshot is generated alongside the database. The original microdata workflow was previously reproduced in a fresh Windows clone (see Section 8.1). A fresh Linux/Render build of the final API workflow remains untested.
+The latest local API build completed successfully with eight tables, 152,743 database records, 1,057,637 economic units, 249 industry classifications and seven successful relationship checks. The verification snapshot is generated alongside the database. The original microdata workflow was previously reproduced in a fresh Windows clone (see Section 8.1). The final API workflow subsequently deployed successfully on Render on December 9, 2026. Runtime functional testing passed on December 15 after upgrading the instance; production database counts were not independently rechecked.
 
 ## 6. Data Attribution and Redistribution
 
@@ -670,7 +670,7 @@ db/
 
 Generated files: `db/database.duckdb` and `db/data/verification_source.parquet`. Both remain untracked. Review the build output against the latest snapshot: 8 tables, 152,743 rows, 1,057,637 economic units, 50,149 business statistics rows, 249 industry classifications, zero missing English labels and 7/7 relationship checks. Future API revisions may change counts; investigate differences rather than assuming failure or success solely from historical totals.
 
-Launch with `uv run python -m marimo run colombia_atlas.py`. For planned Render deployment, see README. Public deployment and external processing permissions remain unresolved.
+Launch with `uv run python -m marimo run colombia_atlas.py`. For the live Render deployment and configuration, see README. Public data reuse and external processing permissions remain unresolved.
 
 ### Historical raw pathway (optional)
 
@@ -755,7 +755,7 @@ The current verification compares SQL totals against a Python sum from the gener
 
 The aggregated dataset remains excluded from Git tracking pending clarification of redistribution conditions. Technical equivalence does not establish authorization for public distribution.
 
-Testing was conducted locally on Windows. Production deployment on Render has not yet been validated.
+This historical comparison was conducted locally on Windows. The final API-based application was subsequently deployed on Render. On December 15, 2026, the developer reported all ten production functional checks passed after upgrading from 512 MB to 2 GB RAM. This does not establish concurrent-user capacity or independently verify production database counts.
 
 
 ## 9. Final Market Attractiveness Index Methodology
@@ -785,4 +785,4 @@ Industry density is reported industry units divided by 2024 population times 10,
 
 **Primary data provider:** DANE, Colombia
 
-**Last updated:** December 9, 2026
+**Last updated:** December 15, 2026

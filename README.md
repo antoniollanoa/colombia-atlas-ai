@@ -174,7 +174,7 @@ The final MAI retains the six original default weights. Population (25%) and val
 
 ### Access the Application
 
-- **Live application:** Pending deployment on Render.
+- **Live application:** [Colombia Atlas AI](https://colombia-atlas-ai.onrender.com).
 - **Walkthrough video:** Pending recording.
 - **GitHub repository:** [Colombia Atlas AI](https://github.com/antoniollanoa/colombia-atlas-ai)
 
@@ -230,14 +230,18 @@ The final MAI retains the six original default weights. Population (25%) and val
 
 The analytical features remain available without an API key. However, the AI Business Advisor, AI Chatbot, and AI Industry Finder require a valid OpenRouter API key.
 
-### Render Deployment (planned configuration)
+### Render Deployment
 
 - Runtime: Python; branch: `main`; root directory: repository root.
 - Build command: `uv sync --frozen && uv run python db/build.py`
 - Start command: `uv run marimo run colombia_atlas.py --host 0.0.0.0 --port $PORT --headless`
 - Environment variables: `PYTHON_VERSION=3.14.7` and `OPENROUTER_API_KEY` (secret, optional for non-AI features).
 
-The default build requires outbound access to the DANE API. Render runtime availability, memory usage, live functionality and data reuse permissions remain to be confirmed before public deployment. The local run instructions remain the fallback.
+The default build requires outbound access to the DANE API. The first deployment succeeded on December 9, 2026 (commit `eab62cb`), but the free 512 MB instance subsequently ran out of memory. On December 15, the service was upgraded to 1 CPU and 2 GB RAM ($25/month at the time of selection). The application then loaded successfully.
+
+### Production validation — December 15, 2026
+
+I tested the deployed application and confirmed that all ten functional checks passed: application loading, industry selection, MAI weight adjustments, municipality profile, municipality comparison, interactive map, AI Industry Finder, AI Business Advisor, AI Chatbot, and Spanish interface. Concurrent-user capacity has not been load-tested. Data reuse permissions remain unresolved. The local run instructions remain the fallback.
 
 ### Using the Application
 
@@ -295,9 +299,7 @@ The results provide a starting point for evaluating expansion opportunities rath
 
 ## The Person Who Tried It
 
-*Pending user testing.*
-
-A business owner from Cali in the air conditioning industry will test the application to explore potential markets for expansion. His questions, feedback, and resulting improvements will be documented here.
+The intended tester is a business owner in Cali in the air-conditioning industry. He was unavailable to test before submission preparation. The example expansion scenario above illustrates the intended use case; it is not external-user feedback. Genuine external testing and resulting feedback remain pending.
 
 ## How I Know These Numbers Are Right
 
@@ -346,7 +348,7 @@ The check recalculates when the industry changes. A missing verification snapsho
 | Database tables | 8 |
 | Total database records | 152,743 |
 
-The API build reconciled retrieved counts against the geography endpoint, excluding explicitly unavailable industry results. Missing socioeconomic values remain missing. The original microdata build was also reproduced in a fresh Windows clone on December 8, 2026; that historical test does not establish reproducibility of the final API build on Linux or Render. See [DATA_SOURCES.md](DATA_SOURCES.md) for details.
+The API build reconciled retrieved counts against the geography endpoint, excluding explicitly unavailable industry results. Missing socioeconomic values remain missing. The original microdata build was also reproduced in a fresh Windows clone on December 8, 2026; that historical test is separate from the subsequent successful Render deployment and developer-reported production functional checks. See [DATA_SOURCES.md](DATA_SOURCES.md) for details.
 
 All underlying indicators and MAI calculations are computed using Python and SQL, not AI.
 
