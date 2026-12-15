@@ -299,7 +299,25 @@ The results provide a starting point for evaluating expansion opportunities rath
 
 ## The Person Who Tried It
 
-The intended tester is a business owner in Cali in the air-conditioning industry. He was unavailable to test before submission preparation. The example expansion scenario above illustrates the intended use case; it is not external-user feedback. Genuine external testing and resulting feedback remain pending.
+### Business-owner-approved use case
+
+The intended user is an air-conditioning business owner based in Cali, Colombia, serving residential and commercial customers. His name and company name are omitted to protect his privacy.
+
+The developer evaluated an expansion scenario using CIIU group 432, Cali as the primary municipality, Medellín as the comparison municipality, and the default MAI weights. Group 432 represents installation-related activities and is not necessarily a complete classification of the business.
+
+The written evaluation identified the following potential benefits:
+
+- Market Explorer helps identify potential expansion markets.
+- Municipality Comparison helps compare economic conditions across cities.
+- AI Industry Finder helps identify relevant economic activities.
+- AI Business Advisor translates indicators into practical business considerations.
+- The Spanish interface improves accessibility for Colombian entrepreneurs.
+
+Potential improvements identified in the written evaluation include industry-specific demand indicators, operating-cost and competitive information, downloadable reports, and more recent data when available.
+
+### Independent user testing
+
+Pending: record an actual user's inputs, experience, and feedback after they try the application.
 
 ## How I Know These Numbers Are Right
 
