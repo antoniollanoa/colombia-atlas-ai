@@ -2500,17 +2500,17 @@ def _(mo, translate):
     def section_heading(english, spanish, level=2):
 
         if level == 2:
-            font_size = 24
+            font_size = 28
             margin_top = 20
             margin_bottom = 16
 
         elif level == 3:
-            font_size = 18
+            font_size = 22
             margin_top = 20
             margin_bottom = 12
 
         else:
-            font_size = 15
+            font_size = 17
             margin_top = 12
             margin_bottom = 8
 
@@ -2739,6 +2739,57 @@ def _(
         </div>
 
         {_indicator_rows}
+
+        <div style="
+            background: #EDF3EF;
+            color: #12372A;
+            border-left: 4px solid #24563E;
+            border-radius: 6px;
+            padding: 16px;
+            margin-top: 20px;
+            font-size: 14px;
+            line-height: 1.7;
+        ">
+            <strong style="font-size: 18px;">
+                {translate("How is the MAI calculated?", "¿Cómo se calcula el MAI?")}
+            </strong>
+            <ol style="padding-left: 22px;">
+                <li>{translate(
+                    "Collect six indicators for each eligible municipality and selected industry.",
+                    "Se recopilan seis indicadores para cada municipio elegible y actividad económica seleccionada."
+                )}</li>
+                <li>{translate(
+                    "Apply natural logarithms to population and value added per capita, and log(1 + x) to industry density and specialization (location quotient), to reduce the influence of extreme values.",
+                    "Se aplican logaritmos naturales a la población y al valor agregado per cápita, y log(1 + x) a la densidad empresarial y la especialización sectorial (cociente de localización), para reducir la influencia de valores extremos."
+                )}</li>
+                <li>{translate(
+                    "Normalize each indicator to a 0–100 scale using its minimum and maximum across eligible municipalities. Reverse the poverty score so lower poverty receives a higher score.",
+                    "Se normaliza cada indicador en una escala de 0 a 100 utilizando su mínimo y máximo entre los municipios elegibles. Se invierte la puntuación de pobreza para que una menor pobreza reciba una puntuación mayor."
+                )}</li>
+                <li>{translate(
+                    "Multiply each normalized score by its selected weight and add the six contributions. Weights must total 100%; otherwise, default weights are applied.",
+                    "Se multiplica cada puntuación normalizada por su ponderación seleccionada y se suman las seis contribuciones. Las ponderaciones deben sumar 100%; de lo contrario, se aplican las predeterminadas."
+                )}</li>
+            </ol>
+            <div style="background: #FFFFFF; padding: 12px; border-radius: 6px; font-weight: 700;">
+                {translate(
+                    "Normalized score = 100 × (x − min) / (max − min)",
+                    "Puntuación normalizada = 100 × (x − mín) / (máx − mín)"
+                )}<br>
+                {translate(
+                    "MAI = Σ (normalized indicator score × weight / 100)",
+                    "MAI = Σ (puntuación normalizada del indicador × ponderación / 100)"
+                )}
+            </div>
+            <p>{translate(
+                "Here, x is the transformed value where applicable, and weights are expressed as percentages. Constant indicators receive 50 points, except all-zero industry density or specialization, which receive 0.",
+                "Aquí, x es el valor transformado cuando corresponde y las ponderaciones se expresan como porcentajes. Los indicadores constantes reciben 50 puntos, excepto la densidad o especialización sectorial cuando todos sus valores son cero, que reciben 0."
+            )}</p>
+            <p>{translate(
+                "Example: using default weights, scores of 80 (population), 60 (growth), 70 (value added), 50 (density), 90 (specialization) and 80 (poverty, already reversed) produce an MAI of 73.5. A high industry concentration may also signal stronger competition.",
+                "Ejemplo: con las ponderaciones predeterminadas, puntuaciones de 80 (población), 60 (crecimiento), 70 (valor agregado), 50 (densidad), 90 (especialización) y 80 (pobreza, ya invertida) producen un MAI de 73,5. Una alta concentración sectorial también puede indicar mayor competencia."
+            )}</p>
+        </div>
 
         <div style="
             border-top: 1px solid #CBD9D0;
