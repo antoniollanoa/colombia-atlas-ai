@@ -212,7 +212,7 @@ I tested the deployed application and confirmed that all ten functional checks p
 
 #### 2. Explore Market Opportunities
 
-Use the Market Explorer to identify attractive municipalities for your selected economic activity. Explore interactive rankings, economic indicators, charts, and the geographic distribution of market attractiveness.
+Use the Market Explorer to identify attractive municipalities for your selected economic activity. Explore interactive rankings, economic indicators, charts, and the geographic distribution of market attractiveness. Consult the MAI methodology panel for an explanation of the score, its calculation, and interpretation.
 
 #### 3. Analyze a Municipality
 
@@ -254,25 +254,57 @@ The results provide a starting point for evaluating expansion opportunities rath
 
 ## The Person Who Tried It
 
-### Business-owner-approved use case
+### Tester Background
 
-The intended user is an air-conditioning business owner based in Cali, Colombia, serving residential and commercial customers. His name and company name are omitted to protect his privacy.
+The application was independently tested by a business owner from Cali, Colombia, who operates an air-conditioning business. He holds a degree in Business Administration and an MBA and is not enrolled in OIM6301.
 
-The developer evaluated an expansion scenario using CIIU group 432, Cali as the primary municipality, Medellín as the comparison municipality, and the default MAI weights. Group 432 represents installation-related activities and is not necessarily a complete classification of the business.
+His name and company name have been omitted to protect his privacy.
 
-The written evaluation identified the following potential benefits:
+### Business Scenario
 
-- Market Explorer helps identify potential expansion markets.
-- Municipality Comparison helps compare economic conditions across cities.
-- AI Industry Finder helps identify relevant economic activities.
-- AI Business Advisor translates indicators into practical business considerations.
-- The Spanish interface improves accessibility for Colombian entrepreneurs.
+The tester explored potential opportunities for expanding a business in the machinery and equipment manufacturing industry using the following inputs:
 
-Potential improvements identified in the written evaluation include industry-specific demand indicators, operating-cost and competitive information, downloadable reports, and more recent data when available.
+- **Business objective:** Expand an existing business.
+- **Economic section:** C — Manufacturing.
+- **Economic division:** 28 — Manufacture of machinery and equipment n.e.c.
+- **Economic group:** 281 — Manufacture of general-purpose machinery.
+- **Primary municipality:** Medellín.
+- **Comparison municipality:** Bucaramanga.
 
-### Independent user testing
+The tester explored all the main functionalities of the application.
 
-Pending: record an actual user's inputs, experience, and feedback after they try the application.
+### Positive Feedback
+
+The tester particularly appreciated the AI-powered functionalities, the interactive geographic map, and the scatter plot.
+
+### Difficulties Encountered
+
+The tester identified two main usability challenges:
+
+- The purpose and interpretation of the Market Attractiveness Index (MAI) were not immediately clear to him.
+- Some application sections were difficult to identify because their headings, colors, or sizes made them appear less prominent than expected.
+
+### Suggested Improvements
+
+The tester recommended:
+
+- Improving the visual hierarchy of the application by making less prominent sections easier to identify.
+- Providing a clearer explanation of what the MAI measures, how to interpret its scores, and how entrepreneurs can use it to support business decisions.
+
+### Changes Based on Feedback
+
+The feedback identified opportunities to improve the application's accessibility and usability, particularly for entrepreneurs without an advanced analytical background.
+
+On December 16, 2026, I implemented both recommendations:
+
+- **Visual hierarchy:** Increased the size of main, secondary, and smaller section headings to make sections easier to identify.
+- **MAI explanation:** Added a visually distinct methodology panel in English and Spanish explaining the index, normalization, weighting, interpretation, and an illustrative calculation.
+
+The changes preserve the existing MAI calculation logic, SQL queries, and AI functionality. I tested the updated application locally and confirmed that it worked before pushing the changes to GitHub.
+
+**Implementation commit:** [`9b388f5`](https://github.com/antoniollanoa/colombia-atlas-ai/commit/9b388f5) — Improve visual hierarchy and explain MAI methodology based on user feedback.
+
+The updated application has not yet been independently retested by the original tester.
 
 ## How I Know These Numbers Are Right
 
@@ -305,7 +337,7 @@ else:
 | 411 | 2,437 | 2,437 | 0 |
 | 432 | 463 | 463 | 0 |
 
-**Verification code:** [SQL calculation and independent Python loop](colombia_atlas.py#L8730-L8769).
+**Verification code:** [SQL calculation and independent Python loop](colombia_atlas.py#L8821-L8859).
 
 The check recalculates when the industry changes. A missing verification snapshot is reported as not performed. This checks consistency between two computational approaches using the same retrieved data, not independent validation of DANE's published counts. Rebuild the database and snapshot together.
 
@@ -382,7 +414,7 @@ Parameter binding through `?` placeholders allows the application to dynamically
 
 The resulting dataset contains 1,049 rows and 12 columns. It provides the foundation for calculating the Market Attractiveness Index and generating market rankings.
 
-**SQL references:** [Municipality and department table join](colombia_atlas.py#L7025-L7044) (`municipalities_df`) and [MAI analytical join](colombia_atlas.py#L8215-L8242) (`mai_indicators_df`).
+**SQL references:** [Municipality and department table join](colombia_atlas.py#L7116-L7133) (`municipalities_df`) and [MAI analytical join](colombia_atlas.py#L8306-L8332) (`mai_indicators_df`).
 
 ### The AI Step
 
@@ -418,7 +450,7 @@ The AI model does not calculate the underlying economic indicators or determine 
 
 The purpose of AI is to make the analytical results easier to understand and help users identify relevant questions, potential opportunities, and areas requiring further investigation.
 
-**AI references:** [Analytical context](colombia_atlas.py#L1194), [system prompt](colombia_atlas.py#L1238), [user prompt](colombia_atlas.py#L1511), and [OpenRouter request function](colombia_atlas.py#L1567-L1618).
+**AI references:** [Analytical context](colombia_atlas.py#L1213), [system prompt](colombia_atlas.py#L1257), [user prompt](colombia_atlas.py#L1530), and [OpenRouter request function](colombia_atlas.py#L1588-L1637).
 
 ### Why AI Adds Value
 
