@@ -130,7 +130,7 @@ The final MAI retains the six original default weights. Population (25%) and val
 ### Access the Application
 
 - **Live application:** [Colombia Atlas AI](https://colombia-atlas-ai.onrender.com).
-- **Walkthrough video:** Pending recording.
+- **Walkthrough video:** [Colombia Atlas AI – Final Project Presentation](https://babson.webex.com/webappng/sites/babson/recording/be5b2779ca9844b58c3c18ceac830abe/playback).
 - **GitHub repository:** [Colombia Atlas AI](https://github.com/antoniollanoa/colombia-atlas-ai)
 
 ### Running the Application Locally
